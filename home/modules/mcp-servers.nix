@@ -6,14 +6,24 @@
 # names a client no longer gets). `browsers` adds the browser DevTools servers,
 # which need the managed browsers (services.browserPolicies) installed, and
 # `resolve` (the davinci-resolve-studio package, ./resolve-package.nix) adds
-# Resolve's own server. `all` lists every optional entry by name only, without
-# dereferencing `resolve`, so retired-name lists stay complete on every host.
+# Resolve's own server, and `blender` (the blender-mcp package,
+# ./blender-mcp-package.nix) Blender Lab's. `all` lists every optional entry by
+# name only, without dereferencing `resolve` or `blender`, so retired-name lists
+# stay complete on every host.
+#
+# An entry's `tools` declares per-tool approval: `allow` runs without asking,
+# `ask` always asks, anything else falls to the client's default (asking, in
+# Codex, agy and Claude Code; OpenCode allows it). Each client writes these in
+# its own form: Claude Code's permissions (claude.nix), Codex's
+# default_tools_approval_mode and tools.<name>.approval_mode (mcp-sync.py),
+# agy's mcp(server/tool) rules (antigravity.nix) and OpenCode's ask rules
+# (opencode.nix). Use exact tool names: agy has no globs inside a tool name.
 #
 # `home` is the user's home directory (config.home.homeDirectory). An entry's
 # `env` holds non-secret variables that registration writes into each client's
 # entry; the launcher receives the same values as arguments, so what a client
 # shows is what the server gets. Secrets never go here.
-{ pkgs, lib, home, client ? null, browsers ? false, resolve ? null, all ? false }:
+{ pkgs, lib, home, client ? null, browsers ? false, resolve ? null, blender ? null, all ? false }:
 let
   uv = pkgs.callPackage ../../pkgs/uv-manylinux.nix { };
   # The same derivations modules/software/development.nix puts on PATH, so the
@@ -85,5 +95,55 @@ in forClient ({
   davinci-resolve = {
     command = [ (toString launch) "resolve" "${resolve}/bin/davinci-resolve-studio" "${resolve.davinci}/bin/ResolveMCP" ];
     clients = [ "claude" ];
+  };
+} // lib.optionalAttrs (all || blender != null) {
+  # Blender Lab's server (pkgs/blender-mcp.nix), talking to the MCP add-on that
+  # ./blender.nix enables in Blender (localhost:9876). Its *_for_cli tools run
+  # their own `blender --background` instead, so they work with Blender closed.
+  # Every client: each one's per-tool approval is managed from `tools`.
+  blender = {
+    command = [ (toString launch) "blender" "${blender}/bin/blender-mcp" ];
+    tools = {
+      # Arbitrary Python inside Blender (full access to files and network), and
+      # renders written to a path the model picks.
+      # The two object jumps can also un-hide and select objects to reach
+      # them, which edits the scene (upstream marks them destructive).
+      ask = [
+        "execute_blender_code"
+        "execute_blender_code_for_cli"
+        "jump_to_view3d_object_by_name"
+        "jump_to_view3d_object_data_by_name"
+        "render_thumbnail_to_path"
+        "render_viewport_to_path"
+      ];
+      # Inspection: summaries of the open file, Blender's bundled docs,
+      # screenshots, and switching workspace tabs (jump_to_tab_by_space_type may
+      # add a workspace to do so; UI only). The *_for_cli
+      # summaries open the file in background Blender; with unsaved changes open
+      # in the GUI they save a numbered copy beside it (name_mcp_0001.blend) and
+      # delete it afterwards.
+      allow = [
+        "get_blendfile_summary_datablocks"
+        "get_blendfile_summary_datablocks_for_cli"
+        "get_blendfile_summary_missing_files"
+        "get_blendfile_summary_missing_files_for_cli"
+        "get_blendfile_summary_of_linked_libraries"
+        "get_blendfile_summary_of_linked_libraries_for_cli"
+        "get_blendfile_summary_path_info"
+        "get_blendfile_summary_path_info_for_cli"
+        "get_blendfile_summary_usage_guess"
+        "get_blendfile_summary_usage_guess_for_cli"
+        "get_object_detail_summary"
+        "get_objects_summary"
+        "get_python_api_docs"
+        "get_screenshot_of_area_as_image"
+        "get_screenshot_of_window_as_image"
+        "get_screenshot_of_window_as_json"
+        "jump_to_tab_by_name"
+        "jump_to_tab_by_space_type"
+        "search_api_docs"
+        "search_manual_docs"
+      ];
+    };
   };
 })

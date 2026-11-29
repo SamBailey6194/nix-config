@@ -17,7 +17,8 @@
 # config.
 #
 # Shared MCP transports follow the catalog on activation; other keys are added
-# only when missing. Explicit permission rules stick, and so does disabling a
+# only when missing. Explicit permission rules stick (managed MCP tool ask
+# rules are appended after them, never over a deny), and so does disabling a
 # server (`"disabled": true` in its entry). Removing a server or the provider
 # does not — it comes back on the next rebuild, like Context7 in claude.nix. An
 # entry counts as present in either shape (v1 `mcp.<name>` / `provider.<id>`, or
@@ -50,7 +51,13 @@
 let
   jqBin = "${pkgs.jq}/bin/jq";
   home = config.home.homeDirectory;
-  mcp = import ./mcp-servers.nix { inherit pkgs lib home; client = "opencode"; };
+  blender = import ./blender-mcp-package.nix { inherit lib osConfig; };
+  mcp = import ./mcp-servers.nix { inherit pkgs lib home blender; client = "opencode"; };
+  everyServer = import ./mcp-servers.nix { inherit pkgs lib home; all = true; };
+  # OpenCode's permission action for an MCP tool is <server>_<tool>, with any
+  # character outside [A-Za-z0-9_-] replaced by "_"; managed server and tool
+  # names use only those characters, so they are joined as they are.
+  toolAction = server: tool: "${server}_${tool}";
   # Managed names OpenCode does not get (e.g. claude-design), removed if present.
   retiredMcp = lib.subtractLists (builtins.attrNames mcp)
     (builtins.attrNames (import ./mcp-servers.nix { inherit pkgs lib home; all = true; }));
@@ -96,6 +103,20 @@ let
     # OpenCode v2 ordered permission rules. Its edit permission covers writing
     # files and patches; the external-directory policy still applies.
     permissions = [ { action = "edit"; resource = "*"; effect = "allow"; } ];
+    # Per-tool rules for shared servers that declare `tools` (mcp-servers.nix).
+    # OpenCode allows any tool no rule covers, so only `ask` is written; the
+    # last matching rule wins, so the merge moves these to the end, after any
+    # broad allow of the user's, unless the user denies that tool. The merge
+    # replaces its own earlier ask rules for `managedActions` (every declared
+    # tool of every managed server), and removes them on a host without the
+    # server. A v1 `permission` object gets them as keys. `opencode --auto`
+    # still approves every ask.
+    toolPermissions = lib.concatLists (lib.mapAttrsToList (name: server:
+      map (tool: { action = toolAction name tool; resource = "*"; effect = "ask"; }) (server.tools.ask or [ ])
+    ) mcp);
+    managedActions = lib.concatLists (lib.mapAttrsToList (name: server:
+      map (toolAction name) ((server.tools.ask or [ ]) ++ (server.tools.allow or [ ]))
+    ) everyServer);
     # LSP is off unless `lsp` is set; an object keeps OpenCode's built-in
     # servers on. Rust is pinned so rustup's unconfigured proxy is never used;
     # PHP (built-in id "php intelephense") is pinned to the store Intelephense

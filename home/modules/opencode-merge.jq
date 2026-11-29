@@ -4,6 +4,31 @@
 | (if has("$schema") then . else {"$schema": $d.schema} + . end)
 | (if has("permissions") or has("permission") then .
    else .permissions = $d.permissions end)
+# Managed MCP tool rules (only `ask` ones are declared). Earlier copies, and
+# those of servers this host does not get, go: exact { action, resource "*",
+# effect "ask" } rules for a managed action. The declared ones are appended so
+# they come last (last match wins), except where the user denies that action
+# themselves, as a later ask would weaken it. The user's own allow and deny
+# rules for these tools stay where they are.
+# A v1 `permission` object gets the same as keys ("ask"), never replacing a
+# "deny"; a `permissions` that is not a list, or a `permission` that is not an
+# object when there is no list, is an error (the file is left alone).
+| ($d.managedActions // []) as $managed
+| ($d.toolPermissions // []) as $declared
+| (if (.permissions | type) == "array" then
+     [.permissions[] | select(type == "object" and .effect == "deny") | .action] as $denied
+     | .permissions = [.permissions[] | select(
+           (type == "object" and .effect == "ask" and .resource == "*"
+            and (.action as $a | $managed | index([$a])) != null) | not)]
+         + [$declared[] | select(.action as $a | $denied | index([$a]) | not)]
+   elif has("permissions") then error("permissions is not a list")
+   elif (.permission | type) == "object" then
+     reduce $managed[] as $a (.;
+       if .permission[$a] == "ask" then del(.permission[$a]) else . end)
+     | reduce $declared[] as $r (.;
+         if .permission[$r.action] == "deny" then . else .permission[$r.action] = "ask" end)
+   elif has("permission") then error("permission is not an object")
+   else . end)
 # A missing `lsp` gets the defaults; an object gains only the servers it lacks
 # (its own entries, including `disabled`, win); true/false is left alone.
 | (if $d.lsp == null then .

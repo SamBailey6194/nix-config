@@ -8,10 +8,11 @@
 # answers to permission prompts), so it is merged into on activation, like
 # opencode.nix, rather than linked read-only into /nix/store. Each activation
 # sets colorScheme, removes the retired entries below from permissions.allow
-# (exact matches only) and adds the declared ones that are missing. Every other
-# key (trustedWorkspaces, deny and ask lists, the user's own allow entries)
-# stays. A symlink, or a file that is not one JSON object with a permissions
-# object and allow list, is left alone with a warning.
+# and permissions.ask (exact matches only) and adds the declared ones that are
+# missing. Every other key (trustedWorkspaces, the deny list, the user's own
+# allow and ask entries) stays. A symlink, or a file that is not one JSON
+# object with a permissions object and allow and ask lists, is left alone with
+# a warning.
 #
 # PERMISSIONS (https://antigravity.google/docs/permissions?tab=cli)
 #
@@ -37,11 +38,25 @@ let
     "search"
   ];
 
+  # Per-tool rules for shared servers that declare `tools` (mcp-servers.nix):
+  # mcp(server/tool), exact names (agy has no glob inside a tool name). The ask
+  # entries matter even though unlisted MCP tools ask anyway: they still ask
+  # under toolPermission "always-proceed", which only ask and deny rules survive.
+  # Rules of a server this host does not get are removed.
+  blender = import ./blender-mcp-package.nix { inherit lib osConfig; };
+  servers = import ./mcp-servers.nix { inherit pkgs lib; home = config.home.homeDirectory; client = "antigravity"; inherit blender; };
+  everyServer = import ./mcp-servers.nix { inherit pkgs lib; home = config.home.homeDirectory; all = true; };
+  rules = kind: inventory: lib.concatLists (lib.mapAttrsToList
+    (name: server: map (tool: "mcp(${name}/${tool})") (server.tools.${kind} or [ ])) inventory);
+  absent = removeAttrs everyServer (builtins.attrNames servers);
+
   defaults = {
     colorScheme = "solarized dark";
-    inherit allow;
-    # The broad allow entry earlier set by hand: every gh command, writes too.
-    remove = [ "command(gh)" ];
+    allow = allow ++ rules "allow" servers;
+    ask = rules "ask" servers;
+    # The broad allow entry earlier set by hand (every gh command, writes too),
+    # and the tool rules of servers this host does not get.
+    remove = [ "command(gh)" ] ++ rules "allow" absent ++ rules "ask" absent;
   };
 in
 {
@@ -50,6 +65,7 @@ in
     home = config.home.homeDirectory;
     client = "antigravity";
     browsers = osConfig.services.browserPolicies.enable or false;
+    inherit blender;
   };
 
   home.activation.antigravitySettings = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

@@ -1,9 +1,37 @@
 { config, pkgs, lib, ... }:
 
+let
+  # Blender Lab's MCP server and CLI (pkgs/blender-mcp.nix), pinned to this
+  # Blender for its headless tools. Home Manager finds it here by pname
+  # (home/modules/blender-mcp-package.nix), registers it with the coding agents
+  # (home/modules/mcp-servers.nix) and enables its add-on (home/modules/blender.nix).
+  blender-mcp = pkgs.callPackage ../../pkgs/blender-mcp.nix { };
+in
 {
   # Professional creative software suite
   # Video editing, graphic design, photo editing
   # Requires dedicated GPU (AMD Radeon recommended)
+
+  # Blender 5.2.5 LTS: two bug-fix releases past nixpkgs' 5.2.3 (nixos-unstable
+  # and master, 2026-11-29). Same derivation and patches, newer source; built
+  # from source, so expect a long first build. The guard makes this a no-op once
+  # nixpkgs reaches 5.2.5, after which the overlay can be deleted.
+  nixpkgs.overlays = [
+    # The guard sits inside the value: an overlay's attribute names must not
+    # depend on prev, or evaluation recurses forever.
+    (final: prev: {
+      blender = if !(lib.versionOlder prev.blender.version "5.2.5") then prev.blender
+      else prev.blender.overrideAttrs (finalAttrs: _: {
+        version = "5.2.5";
+        # As nixpkgs' own src (name "source", the unpacked tarball).
+        src = prev.fetchzip {
+          name = "source";
+          url = "https://download.blender.org/source/blender-${finalAttrs.version}.tar.xz";
+          hash = "sha256-rFabqj0WogunlFAevdb2CPCw77tRoc8ynejPU8WjLeA=";
+        };
+      });
+    })
+  ];
 
   environment.systemPackages = with pkgs; [
     # Video Editing
@@ -14,6 +42,14 @@
 
     # 3D Graphics & Animation
     blender                  # 3D creation suite
+    blender-mcp              # Blender Lab MCP server + CLI for coding agents
+
+    # 3D printing: model, then check before sending STL/3MF on
+    openscad-unstable        # Code-based parametric CAD (`openscad`); the
+                             #   development snapshot with the Manifold
+                             #   renderer, far faster than the 2021.01 release
+    orca-slicer              # Slicer: preview supports, overhangs and fit;
+                             #   the widest set of printer profiles
 
     # Audio Production (if doing video work)
     reaper                  # Digital audio workstation

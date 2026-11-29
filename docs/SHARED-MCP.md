@@ -47,6 +47,69 @@ DCTL and LUT listings) run without a prompt. Do not use Resolve's File > Setup
 AI Assistants on NixOS: it writes client entries pointing at `/opt/resolve`
 paths, which do not exist here.
 
+Every client also gets `blender` on hosts whose NixOS configuration installs
+Blender through `modules/software/creative.nix` (devtower-intel creative and
+full; devtower and framework creative and full). This is Blender Lab's own
+server ([blender.org/lab/mcp-server](https://www.blender.org/lab/mcp-server/),
+source on projects.blender.org), not the community "MCP for Blender", whose PyPI
+name `blender-mcp` would install the wrong project. `pkgs/blender-mcp.nix`
+builds a pinned commit (v1.0.2 plus the large-response fix and the 5.2 docs)
+with nixpkgs' `mcp_1`, as upstream needs the 1.x SDK. The same `blender-mcp`
+is on PATH, and its wrapper sets `BLENDER_PATH` to the installed Blender with
+`--disable-autoexec`, so a .blend's embedded scripts never run in the headless
+tools. `blender-mcp --transport http` serves the tools on `127.0.0.1:8000` for
+browser-based clients such as llama.cpp's web UI. That endpoint has no
+authentication or per-tool approval, and upstream allows every CORS origin with
+DNS-rebinding protection off, so any web page open while it runs can call
+`execute_blender_code`: run it only while you need it.
+
+It has two halves. The server talks over `localhost:9876` to the MCP add-on
+inside Blender, which `home/modules/blender.nix` links into
+`~/.config/blender/5.2/extensions/user_default/mcp` and enables with a startup
+script. Opening Blender is then enough: the add-on starts its bridge a second
+later. Without a window, `blender --background file.blend --command blender_mcp`
+serves the bridge instead. The `*_for_cli` tools need neither, because each call
+opens the file in its own `blender --background`. The add-on only starts with
+Blender's "Allow Online Access" on, so the startup script turns that on too,
+which also lets Blender check extensions.blender.org. Set `allowOnline = false`
+in `blender.nix` to keep Blender offline: the script then turns online access
+off at every start, and `blender --online-mode` starts the bridge for one
+session. The bridge itself has no authentication: while Blender runs, any local
+process that connects to port 9876 can run Python in it (upstream's design).
+Turn off the add-on's Auto Start preference when you do not want it listening.
+
+Unlike `davinci-resolve`, every client gets `blender`, because each one's
+approval is managed per tool from the inventory's `tools` field
+(`home/modules/mcp-servers.nix`). The four tools that run arbitrary Python
+(`execute_blender_code`, `execute_blender_code_for_cli`) or write renders to a
+path (`render_thumbnail_to_path`, `render_viewport_to_path`) always ask, and so
+do the two object jumps (`jump_to_view3d_object_by_name`,
+`jump_to_view3d_object_data_by_name`), which can un-hide and select objects. The
+other 20 are inspection tools and run without asking: file and object
+summaries, screenshots, workspace tab switches and the bundled API and manual
+search. They are not strictly read-only. A tab switch can add a workspace, and
+when the file has unsaved changes in the GUI, a `*_for_cli` summary saves a
+numbered copy beside it (`name_mcp_0001.blend`) and deletes it afterwards:
+
+| Client | Where | Form |
+| --- | --- | --- |
+| Claude Code | `~/.claude/settings.json` (`claude.nix`) | `mcp__blender__<tool>` in `permissions.allow` / `ask` |
+| Codex | `~/.codex/config.toml` (`mcp-sync.py`) | `default_tools_approval_mode = "prompt"`, `tools.<tool>.approval_mode = "approve"` / `"prompt"` |
+| agy | `~/.gemini/antigravity-cli/settings.json` (`antigravity.nix`) | `mcp(blender/<tool>)` in `permissions.allow` / `ask` |
+| OpenCode | `opencode.json` (`opencode.nix`) | `{action: "blender_<tool>", effect: "ask"}` appended last to `permissions` |
+
+Any new upstream tool asks in Codex and agy until it is listed, and in Claude
+Code's default mode. In Claude Code's auto mode (used here), the classifier
+decides tools that no rule covers, while `ask` rules still prompt. OpenCode
+allows tools that no rule covers, so a new tool runs there without asking. The
+prompts are skipped by Claude Code's bypass-permissions mode, by Codex under
+`--yolo` (`approval_policy = "never"` with full access), by OpenCode under
+`--auto`, and by agy's `--dangerously-skip-permissions`. In OpenCode a deny rule
+of your own for one of these tools is kept, and no ask is added after it. An
+older config with a v1 `permission` object gets the ask rules as keys there. On
+a host without Blender, registration removes the server and its rules from
+every client.
+
 An inventory entry with `clients` is registered only in those clients
 (`home/modules/mcp-activation.nix`). The launcher finds the desktop session
 (`XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`, the XWayland `DISPLAY`, the session bus)

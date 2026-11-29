@@ -114,6 +114,11 @@ def main():
         graphical_environment()
         os.environ["QT_QPA_PLATFORM"] = "xcb"
         command = [executable, args[0]]
+    elif kind == "blender":
+        # Blender Lab's server (pkgs/blender-mcp.nix): stdio to the client,
+        # TCP to the add-on in a running Blender. Its wrapper sets BLENDER_PATH
+        # for the background-Blender tools; no secrets and no session needed.
+        command = [executable]
     else:
         sys.exit("Unknown shared MCP server")
     os.execvpe(command[0], command, os.environ)

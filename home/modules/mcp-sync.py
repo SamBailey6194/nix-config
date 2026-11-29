@@ -96,6 +96,36 @@ def set_env(entry, declared):
             entry.pop("env_vars")
 
 
+def set_codex_tools(entry, tools):
+    """Write an entry's declared per-tool approval in Codex's form.
+
+    Every tool of the server asks by default (default_tools_approval_mode =
+    "prompt"), the declared `allow` tools are approved and the `ask` tools set
+    to prompt explicitly. Any other tool loses its approval_mode, so a tool
+    dropped from `allow` asks again rather than keeping an earlier approval.
+    Other keys of a tool's table (output_token_limit) are kept. Codex skips
+    these prompts entirely under approval_policy = "never" with full access
+    (--yolo).
+    """
+    entry["default_tools_approval_mode"] = "prompt"
+    table = entry.get("tools")
+    if not isinstance(table, dict):
+        table = {}
+    for settings in table.values():
+        if isinstance(settings, dict):
+            settings.pop("approval_mode", None)
+    for name in [name for name, settings in table.items() if settings == {}]:
+        del table[name]
+    for names, mode in ((tools.get("allow", []), "approve"), (tools.get("ask", []), "prompt")):
+        for name in names:
+            settings = table.get(name)
+            if not isinstance(settings, dict):
+                settings = {}
+            settings["approval_mode"] = mode
+            table[name] = settings
+    entry["tools"] = table
+
+
 def is_managed_copy(entry, name):
     """True for a local entry this script wrote: the launcher, started as `name`."""
     return (isinstance(entry, dict) and str(entry.get("command", "")).endswith(LAUNCHER)
@@ -159,6 +189,8 @@ def sync(client, path, inventory, retired=()):
             set_env(entry, server.get("env", {}))
             if client == "codex":
                 entry.setdefault("startup_timeout_sec", 120)
+                if server.get("tools"):
+                    set_codex_tools(entry, server["tools"])
             if client == "claude":
                 entry["type"] = "stdio"
         else:

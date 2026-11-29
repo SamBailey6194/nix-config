@@ -73,6 +73,38 @@ class SharedMcpTests(unittest.TestCase):
                 sync.sync(client, path, INVENTORY)
                 self.assertEqual(path.read_bytes(), first)
 
+    def test_codex_tool_approval_written_and_other_tool_keys_kept(self):
+        tools = {"allow": ["get_objects_summary", "search_api_docs"], "ask": ["execute_blender_code"]}
+        inventory = {"blender": {"command": ["/nix/server", "blender", "/nix/blender-mcp"], "tools": tools}}
+        import tomli_w
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.toml"
+            path.write_text(tomli_w.dumps({"mcp_servers": {"blender": {"default_tools_approval_mode": "approve", "tools": {
+                "execute_blender_code": {"approval_mode": "approve", "output_token_limit": 9000},
+                "own_tool": {"approval_mode": "approve"},
+                "limited": {"approval_mode": "approve", "output_token_limit": 5},
+                "search_api_docs": "not a table"}}}}))
+            sync.sync("codex", path, inventory)
+            entry = tomllib.loads(path.read_text())["mcp_servers"]["blender"]
+            self.assertEqual(entry["command"], "/nix/server")
+            self.assertEqual(entry["default_tools_approval_mode"], "prompt")
+            self.assertEqual(entry["tools"]["execute_blender_code"], {"approval_mode": "prompt", "output_token_limit": 9000})
+            self.assertEqual(entry["tools"]["get_objects_summary"], {"approval_mode": "approve"})
+            self.assertEqual(entry["tools"]["search_api_docs"], {"approval_mode": "approve"})
+            # An undeclared tool falls back to the server default (prompt).
+            self.assertNotIn("own_tool", entry["tools"])
+            self.assertEqual(entry["tools"]["limited"], {"output_token_limit": 5})
+            before = path.read_text()
+            sync.sync("codex", path, inventory)
+            self.assertEqual(path.read_text(), before)
+        # The other clients take no per-tool keys in their server entries.
+        for client in ("claude", "antigravity"):
+            with tempfile.TemporaryDirectory() as directory:
+                path = Path(directory) / client
+                sync.sync(client, path, inventory)
+                entry = json.loads(path.read_text())["mcpServers"]["blender"]
+                self.assertFalse({"tools", "default_tools_approval_mode"} & set(entry), client)
+
     def test_invalid_or_symlink_config_is_preserved(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "config"
@@ -436,6 +468,13 @@ class LaunchTests(unittest.TestCase):
         self.assertIn("pkgs.callPackage ../../pkgs/code-review-graph.nix { }", dev)
         self.assertIn("pkgs.callPackage ../../pkgs/graphify { }", dev)
 
+    def test_blender_server_runs_as_is_and_gets_no_secrets(self):
+        command, env = self.run_launcher("blender", "/nix/blender-mcp")
+        self.assertEqual(command, ["/nix/blender-mcp"])
+        self.assertFalse(set(self.SECRETS) & set(env))
+        nix = (MODULES / "mcp-servers.nix").read_text()
+        self.assertIn('command = [ (toString launch) "blender" "${blender}/bin/blender-mcp" ];', nix)
+
     def test_browser_servers_get_no_secrets_and_a_session(self):
         command, env = self.run_launcher("brave", "/nix/npx", "/run/current-system/sw/bin/brave")
         self.assertEqual(command[-2:], ["--executable-path", "/run/current-system/sw/bin/brave"])
@@ -457,8 +496,12 @@ def opencode_server(server):
 
 
 class OpenCodeTests(unittest.TestCase):
-    def merge(self, config, remove=()):
+    TOOL_RULES = [{"action": "blender_execute_blender_code", "resource": "*", "effect": "ask"}]
+    MANAGED = ["blender_execute_blender_code", "blender_get_objects_summary"]
+
+    def merge(self, config, remove=(), tools=True):
         defaults = {"schema": "https://opencode.ai/config.json", "remove": list(remove),
+                    "toolPermissions": self.TOOL_RULES if tools else [], "managedActions": self.MANAGED,
                     "servers": {name: opencode_server(server) for name, server in INVENTORY.items()},
                     "permissions": [{"action": "edit", "resource": "*", "effect": "allow"}],
                     "lsp": {"rust": {"command": ["/nix/store/rust-analyzer/bin/rust-analyzer"],
@@ -520,6 +563,35 @@ class OpenCodeTests(unittest.TestCase):
         self.assertEqual(result["lsp"]["rust"]["extensions"], [".rs"])
         self.assertEqual(result["lsp"]["php intelephense"]["extensions"], [".php"])
 
+    def test_tool_rules_come_last_and_replace_earlier_copies(self):
+        ask = self.TOOL_RULES[0]
+        own = [{"action": "*", "resource": "*", "effect": "allow"},
+               {"action": "blender_execute_blender_code", "resource": "*", "effect": "allow"},
+               {"action": "blender_get_objects_summary", "resource": "*", "effect": "deny"},
+               {"action": "blender_execute_blender_code", "resource": "/only/here", "effect": "allow"},
+               {"action": "bash", "resource": "rm *", "effect": "deny"}]
+        result = self.merge({"permissions": own})
+        # The user's own allow and deny rules stay; only the managed ask comes last.
+        self.assertEqual(result["permissions"], own + [ask])
+        self.assertEqual(self.merge(result), result)
+        self.assertEqual(self.merge({})["permissions"][-1], ask)
+        # A host without the server: its managed rules go, nothing is added.
+        self.assertEqual(self.merge(result, tools=False)["permissions"], own)
+        # A user deny for a managed tool is kept and never followed by an ask.
+        denied = self.merge({"permissions": [own[0], {**ask, "effect": "deny"}]})
+        self.assertEqual(denied["permissions"], [own[0], {**ask, "effect": "deny"}])
+        # A v1 permission object gets the rules as keys, never over a deny.
+        v1 = self.merge({"permission": {"edit": "ask", "blender_get_objects_summary": "ask"}})
+        self.assertNotIn("permissions", v1)
+        self.assertEqual(v1["permission"], {"edit": "ask", "blender_execute_blender_code": "ask"})
+        self.assertEqual(self.merge(v1), v1)
+        kept = self.merge({"permission": {"blender_execute_blender_code": "deny"}})
+        self.assertEqual(kept["permission"], {"blender_execute_blender_code": "deny"})
+        self.assertEqual(self.merge(v1, tools=False)["permission"], {"edit": "ask"})
+        for broken in ({"permissions": {"edit": "allow"}}, {"permission": "allow"}):
+            with self.assertRaises(subprocess.CalledProcessError):
+                self.merge(broken)
+
     def test_own_lsp_setting_is_kept(self):
         for own in (False, True):
             with self.subTest(own=own):
@@ -545,9 +617,9 @@ AGY_DEFAULTS = {
 
 
 class AntigravitySettingsTests(unittest.TestCase):
-    def run_merge(self, path):
+    def run_merge(self, path, defaults=None):
         result = subprocess.run(["bash", str(MODULES / "antigravity-settings.sh"), str(path),
-                                 json.dumps(AGY_DEFAULTS), str(MODULES / "antigravity-merge.jq")],
+                                 json.dumps(defaults or AGY_DEFAULTS), str(MODULES / "antigravity-merge.jq")],
                                 text=True, capture_output=True)
         self.assertEqual(result.returncode, 0)
         return result.stderr
@@ -606,13 +678,42 @@ class AntigravitySettingsTests(unittest.TestCase):
             self.assertTrue(link.is_symlink())
             self.assertIn("command(gh)", target.read_text())
 
+    def test_mcp_tool_rules_merged_into_allow_and_ask(self):
+        defaults = {**AGY_DEFAULTS,
+                    "allow": AGY_DEFAULTS["allow"] + ["mcp(blender/get_objects_summary)"],
+                    "ask": ["mcp(blender/execute_blender_code)"],
+                    "remove": ["command(gh)", "mcp(old/tool)", "mcp(old/run)"]}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "settings.json"
+            path.write_text(json.dumps({"permissions": {
+                "allow": ["mcp(old/tool)", "command(make)"], "ask": ["command(rm)", "mcp(old/run)"]}}))
+            self.assertEqual(self.run_merge(path, defaults), "")
+            result = json.loads(path.read_text())["permissions"]
+            self.assertEqual(result["allow"], ["command(make)"] + defaults["allow"])
+            self.assertEqual(result["ask"], ["command(rm)", "mcp(blender/execute_blender_code)"])
+            before = path.read_bytes()
+            self.assertEqual(self.run_merge(path, defaults), "")
+            self.assertEqual(path.read_bytes(), before)
+            # Without declared ask rules, an absent list stays absent and an
+            # empty one stays.
+            for own, expected in (({}, None), ({"ask": []}, [])):
+                path.write_text(json.dumps({"permissions": {"allow": [], **own}}))
+                self.assertEqual(self.run_merge(path), "")
+                self.assertEqual(json.loads(path.read_text())["permissions"].get("ask"), expected)
+            path.write_text(json.dumps({"permissions": {"allow": [], "ask": "mcp(x/y)"}}))
+            self.assertIn("warning: antigravity:", self.run_merge(path, defaults))
+
     def test_declared_allow_list_is_read_only_gh(self):
         text = (MODULES / "antigravity.nix").read_text()
         block = text[text.index("allow = ["):text.index("];", text.index("allow = ["))]
         for write in ['"api"', '"auth status"', '"pr create"', '"pr merge"', "edit", "close", "delete"]:
             self.assertNotIn(write, block)
         self.assertIn('remove = [ "command(gh)" ]', text)
-        self.assertNotIn("ask", text[text.index("defaults = {"):text.index("in\n{")])
+        # No command(...) ask rule: one would override every matching allow.
+        # The declared ask rules are the shared servers' MCP tool rules only.
+        defaults = text[text.index("defaults = {"):text.index("in\n{")]
+        self.assertIn('ask = rules "ask" servers;', defaults)
+        self.assertIn('"mcp(${name}/${tool})"', text)
 
 
 FAKE_CLAUDE = """#!/usr/bin/env bash

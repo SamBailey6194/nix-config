@@ -91,7 +91,19 @@ let
   modsCheckout = "/home/sam-desktop/Repos/personal/claude-code-mods";
   hasMods = homeDir == "/home/sam-desktop";
 
+  # Per-tool rules for shared servers that declare `tools` (mcp-servers.nix),
+  # appended to the JSON's own lists. Built from this host's inventory, so a
+  # host without Blender gets no Blender rules.
+  blenderMcp = import ./blender-mcp-package.nix { inherit lib osConfig; };
+  toolRules = kind: lib.concatLists (lib.mapAttrsToList
+    (name: server: map (tool: "mcp__${name}__${tool}") (server.tools.${kind} or [ ]))
+    (import ./mcp-servers.nix { inherit pkgs lib; home = homeDir; client = "claude"; blender = blenderMcp; }));
+
   settings = baseSettings // {
+    permissions = baseSettings.permissions // {
+      allow = baseSettings.permissions.allow ++ toolRules "allow";
+      ask = baseSettings.permissions.ask ++ toolRules "ask";
+    };
     extraKnownMarketplaces = baseSettings.extraKnownMarketplaces
       // lib.optionalAttrs hasMods {
         claude-code-mods.source = { source = "directory"; path = modsCheckout; };
@@ -282,6 +294,7 @@ in
     client = "claude";
     browsers = osConfig.services.browserPolicies.enable or false;
     resolve = import ./resolve-package.nix { inherit lib osConfig; };
+    blender = blenderMcp;
   };
 
   # Browser testing goes through the brave-devtools and firefox-developer MCP
