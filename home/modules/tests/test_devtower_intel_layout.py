@@ -168,6 +168,8 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
             "org.audacityteam.Audacity": "24", "Audacity 4": "24",
             "Blender": "25", "Chromium": "30", "chromium": "30",
             "replit": "41", ".scrcpy-wrapped": "42", "scrcpy": "42",
+            "openscad": "28", "org.openscad.openscad": "28",
+            "orca-slicer": "43", "OrcaSlicer": "43",
             "termfilechooser": "unset",
             # No rules of their own any more: parked, then overflow (51+).
             "affinity-designer": "special:unassigned silent",
@@ -210,7 +212,8 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
             "workspace-creative-audacity": "24",
             "workspace-creative-blender": "25",
             "workspace-craft-material": "26", "workspace-craft-texture": "27",
-            "workspace-craft-cad": "28", "workspace-craft-fig": "29",
+            "workspace-craft-cad": "28", "workspace-creative-openscad": "28",
+            "workspace-craft-fig": "29",
             "workspace-testing-playwright": "30",
         }
         for name, ws in expected.items():
@@ -220,10 +223,12 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
                   if ws.isdigit() and (5 <= int(ws) <= 10 or 17 <= int(ws) <= 30)}
         self.assertEqual(paired, {n for n, ws in expected.items()
                                   if not 11 <= int(ws) <= 16})
-        # 41 is Replit alone, 42 scrcpy alone; nothing on 43-50: they are spares.
+        # 41 is Replit alone, 42 scrcpy alone, 43 OrcaSlicer alone; nothing on
+        # 44-50: they are spares.
         self.assertEqual([n for n, ws in by_name.items() if ws == "41"], ["workspace-dev-replit"])
         self.assertEqual([n for n, ws in by_name.items() if ws == "42"], ["workspace-dev-scrcpy"])
-        self.assertFalse([n for n, ws in by_name.items() if ws.isdigit() and 43 <= int(ws) <= 50])
+        self.assertEqual([n for n, ws in by_name.items() if ws == "43"], ["workspace-creative-orca-slicer"])
+        self.assertFalse([n for n, ws in by_name.items() if ws.isdigit() and 44 <= int(ws) <= 50])
         self.assertNotIn("workspace-craft-art", by_name, "ArtCraft has no Linux build")
         # Affinity stays installed but has no workspace; Thunar and Claws Mail
         # are gone; the removed nix-config terminal rule stays removed.
@@ -299,6 +304,7 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
             "craft-material": "materialcraft", "craft-texture": "texturecraft",
             "craft-cad": "cadcraft", "craft-fig": "figcraft",
             "dev-replit": "replit", "dev-scrcpy": "phone-mirror",
+            "creative-openscad": "openscad", "creative-orca-slicer": "orca-slicer",
         }
         # Extra keys for an app already in opens: a recording session opens
         # the same scrcpy window; a screenshot opens none.

@@ -52,14 +52,15 @@ M.mailWorkspace = 4
 --   25     Blender
 --   26     MaterialCraft
 --   27     TextureCraft
---   28     CADCraft
+--   28     CADCraft + OpenSCAD
 --   29     FigCraft
 --   30     Playwright browser testing
 --   31     nix-config dev layout (Zed or Neovim)   DEV_LAYOUT_NIX_CONFIG_WS
 --   32-40  dev pool, one project per workspace     DEV_LAYOUT_POOL_FIRST/LAST
 --   41     Replit desktop app (devtower, devtower-intel)
 --   42     scrcpy phone mirror (phone-mirror, pkgs/phone-mirror.nix)
---   43-50  spare (keyed, never used by overflow)
+--   43     OrcaSlicer (3D printing; modules/software/creative.nix)
+--   44-50  spare (keyed, never used by overflow)
 --   51+    unassigned windows, the first free one  (70-windowrules.lua)
 --
 -- Affinity (Wine) stays installed but has no workspace: it opens on 51+.
@@ -172,6 +173,10 @@ M.workspaceAssignments = {
     assign("craft-texture",
         { class = "^(ai\\.storyteller\\.texturecraft|texturecraft|TextureCraft)$" }, 27),
     assign("craft-cad", { class = "^(ai\\.storyteller\\.cadcraft)$" }, 28),
+    -- OpenSCAD beside CADCraft: code-based CAD for 3D printing. Its Wayland
+    -- class is "openscad" (hyprctl clients, 29/11/2026), not the
+    -- org.openscad.openscad StartupWMClass it ships, which is kept for Xwayland.
+    assign("creative-openscad", { class = "^(openscad|org\\.openscad\\.openscad)$" }, 28),
     assign("craft-fig", { class = "^(ai\\.storyteller\\.figcraft)$" }, 29),
 
     -- 30: Playwright browser testing. The Playwright MCP server opens its own
@@ -200,6 +205,11 @@ M.workspaceAssignments = {
     -- binary, so its Wayland app_id is ".scrcpy-wrapped" (hyprctl clients,
     -- 27/11/2026); plain "scrcpy" covers an unwrapped build.
     assign("dev-scrcpy", { class = "^(\\.scrcpy-wrapped|scrcpy)$" }, 42),
+
+    -- 43: OrcaSlicer, to check a model before sending its STL/3MF on. Class
+    -- "orca-slicer" (hyprctl clients, 29/11/2026; also its StartupWMClass);
+    -- its setup wizard shares the class, so it opens here too.
+    assign("creative-orca-slicer", { class = "^(orca-slicer|OrcaSlicer)$" }, 43),
 
     -- Popups that belong to whatever you are doing: the Yazi file picker
     -- (xdg-desktop-portal-termfilechooser's kitty) and ripdrag's drag window.

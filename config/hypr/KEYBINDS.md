@@ -75,7 +75,7 @@ laptop-intel that is most of them).
 | `o`         | Reaper (24)              | SoundCraft (24); `CTRL + o`: Audacity (24) |
 | `3`         | Blender (25)             |                          |
 | `t`         | TextureCraft (27)        |                          |
-| `x`         | CADCraft (28)            |                          |
+| `x`         | CADCraft (28)            | OpenSCAD (28); `CTRL + x`: OrcaSlicer (43) |
 | `f`         | FigCraft (29)            |                          |
 | `Esc`       | Cancel                   |                          |
 
@@ -181,14 +181,15 @@ appears.
 | `25`      | `SUPER + CTRL + 5`   | Blender                                |
 | `26`      | `SUPER + CTRL + 6`   | MaterialCraft                          |
 | `27`      | `SUPER + CTRL + 7`   | TextureCraft                           |
-| `28`      | `SUPER + CTRL + 8`   | CADCraft                               |
+| `28`      | `SUPER + CTRL + 8`   | CADCraft, OpenSCAD                     |
 | `29`      | `SUPER + CTRL + 9`   | FigCraft                               |
 | `30`      | `SUPER + CTRL + 0`   | Playwright browser testing (Chromium)  |
 | `31`      | `SUPER + ALT + 1`    | nix-config dev layout (reserved)       |
 | `32-40`   | `SUPER + ALT + 2-9, 0` | Dev pool (allocated as needed)       |
 | `41`      | `SUPER + CTRL + SHIFT + 1` | Replit (devtower, devtower-intel) |
 | `42`      | `SUPER + CTRL + SHIFT + 2` | scrcpy phone mirror          |
-| `43-50`   | `SUPER + CTRL + SHIFT + 3-9, 0` | Spare (overflow skips them) |
+| `43`      | `SUPER + CTRL + SHIFT + 3` | OrcaSlicer                 |
+| `44-50`   | `SUPER + CTRL + SHIFT + 4-9, 0` | Spare (overflow skips them) |
 | `51+`     | none                 | Unassigned windows, one per workspace  |
 
 Files opened from Yazi go to that app's workspace (a browser link to 12, a

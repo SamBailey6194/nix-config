@@ -125,7 +125,8 @@ simply never matches its rule.
 | `32-40`   | Dev pool, allocated as needed                            | Window rules registered at launch                       |
 | `41`      | Replit desktop app (devtower, devtower-intel)            | `00-vars.lua` workspaceAssignments                      |
 | `42`      | scrcpy phone mirror (`phone-mirror`)                     | `00-vars.lua` workspaceAssignments                      |
-| `43-50`   | Spare (keyed; overflow never uses them)                  | —                                                       |
+| `43`      | OrcaSlicer (3D printing)                                 | `00-vars.lua` workspaceAssignments                      |
+| `44-50`   | Spare (keyed; overflow never uses them)                  | —                                                       |
 | `51+`     | Unassigned windows, each on the first free workspace     | Catch-all + overflow handler (`70-windowrules.lua`)     |
 
 Affinity is still installed on devtower-intel (its `SUPER + D/P/B` keys

@@ -214,6 +214,7 @@ hl.bind(mod .. " + B", hl.dsp.exec_cmd("affinity-publisher"))
 --   e  EffectCraft (22)                    a  AniCraft (23)
 --   o  Reaper (24)  SHIFT: SoundCraft  CTRL: Audacity
 --   3  Blender (25)  t  TextureCraft (27)  x  CADCraft (28)  f  FigCraft (29)
+--   SHIFT + x  OpenSCAD (28)   CTRL + x  OrcaSlicer (43)
 local launchers = {
     { "s", "libreoffice" },
     { "w", "libreoffice --writer" },        { "SHIFT + w", "wordcraft" },
@@ -238,7 +239,8 @@ local launchers = {
     { "CTRL + o", "audacity" },
     { "3", "blender" },
     { "t", "texturecraft" },
-    { "x", "cadcraft" },
+    { "x", "cadcraft" },                    { "SHIFT + x", "openscad" },
+    { "CTRL + x", "orca-slicer" },
     { "f", "figcraft" },
 }
 
