@@ -53,6 +53,10 @@ hl.config({
         disable_hyprland_logo   = true,
         -- Disable startup splash
         disable_splash_rendering = true,
+        -- "Not responding: terminate or wait?" dialog. The default (5 missed
+        -- pings) fires while Blender runs long MCP scripts on its main
+        -- thread. 20 is Hyprland's maximum.
+        anr_missed_pings = 20,
     },
 })
 
