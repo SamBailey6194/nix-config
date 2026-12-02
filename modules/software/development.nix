@@ -136,6 +136,10 @@ in
     pnpm
     bun                 # JS runtime + package manager (projects with bun.lock)
 
+    # Deployment
+    wrangler            # Cloudflare CLI: `wrangler login`, then
+                        #   `wrangler pages deploy <dir> --project-name <name>`
+
     # Python — uv handles version management and virtual environments
     # Usage: uv python install 3.12, uv venv, uv pip install ...
     python314           # Default for new projects
