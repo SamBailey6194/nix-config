@@ -45,9 +45,11 @@ in
     blender-mcp              # Blender Lab MCP server + CLI for coding agents
 
     # 3D printing: model, then check before sending STL/3MF on
-    openscad-unstable        # Code-based parametric CAD (`openscad`); the
-                             #   development snapshot with the Manifold
-                             #   renderer, far faster than the 2021.01 release
+    # Code-based parametric CAD (`openscad`); the development snapshot with
+    # the Manifold renderer, far faster than the 2021.01 release. Tests off:
+    # 149 of 2779 (OpenGL preview/camera/colour-scheme) segfault on llvmpipe in
+    # the build sandbox, and it is not in the binary cache, so it builds here.
+    (openscad-unstable.overrideAttrs { doCheck = false; })
     orca-slicer              # Slicer: preview supports, overhangs and fit;
                              #   the widest set of printer profiles
 
