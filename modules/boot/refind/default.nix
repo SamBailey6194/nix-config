@@ -14,13 +14,15 @@ let
   cfg = config.bootloader.refind;
   efi = config.boot.loader.efi;
   theme = pkgs.callPackage ../../../pkgs/refind-theme.nix { };
+  # Vendored: nixpkgs removed pkgs.refind (see pkgs/refind/package.nix)
+  refind = pkgs.callPackage ../../../pkgs/refind/package.nix { };
 
   installConfig = pkgs.writeText "refind-install.json" (builtins.toJSON {
-    refindPath = pkgs.refind;
+    refindPath = refind;
     efibootmgrPath = pkgs.efibootmgr;
     resvgPath = pkgs.resvg;
     fontDir = theme.fontDir;
-    fontPath = "${pkgs.refind}/share/refind/fonts/ubuntu-mono-24.png";
+    fontPath = "${refind}/share/refind/fonts/ubuntu-mono-24.png";
     themePath = theme;
     efiMountPoint = efi.efiSysMountPoint;
     # Chainloaded rEFInd has its own directory; as the main loader without
