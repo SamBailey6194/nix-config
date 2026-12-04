@@ -81,6 +81,8 @@ nix-config/
 │   ├── network/            # Network and VPN modules
 │   │   ├── wireguard-mullvad.nix   # Mullvad VPN integration
 │   │   ├── wireguard-arwyn.nix     # arwyn-1 admin VPN (split tunnel)
+│   │   ├── wireguard-home.nix      # devtower-intel tunnel servers (wg-home phone, wg-laptop)
+│   │   ├── wireguard-devtower.nix  # laptop-intel client for wg-laptop (wg-devtower)
 │   │   ├── wireguard-firewall.nix  # VPN firewall rules
 │   │   └── wireguard-routes.nix    # Split tunneling
 │   │
@@ -315,7 +317,8 @@ See `docs/SECRETS.md` for the complete guide.
 - **Email**: `docs/EMAIL.md` - aerc, OAuth2 via oama, per-device client secrets
 - **Meeting notes / D&D sessions**: `docs/MEETING-NOTES.md` - call transcripts with action points (devtower-intel); in-person D&D session logs from one room mic (laptop-intel, `just dnd`)
 - **DDEV HTTPS**: `docs/DDEV-HTTPS.md` - one mkcert CA per machine for every DDEV project (`just ddev-ca`)
-- **Phone Photo Sync**: `docs/PHONE-PHOTO-SYNC.md` - weekly Pixel 8 Pro upload over the `wg-home` WireGuard tunnel with Syncthing (devtower-intel)
+- **Phone Backup**: `docs/PHONE-PHOTO-SYNC.md` - twice-weekly (Sun + Wed) full Pixel 8 Pro internal-storage backup (photos, files, WhatsApp backups) over the `wg-home` WireGuard tunnel with Syncthing, plus restore onto a new phone (devtower-intel)
+- **Laptop Tunnel**: `docs/LAPTOP-TUNNEL.md` - laptop-intel thin client to devtower-intel over its own WireGuard tunnel (`wg-laptop`, UDP 51822; only SSH 22, the SFTP jail on 2222 and Syncthing 22000 open; endpoint kept in an agenix secret, not the public repo; `ssh devtower` with a passphrase-protected key, desktop `~/Data` at `~/devtower` via an sshfs automount)
 - **Rust Tools**: `rust/README.md` - Rust tooling overview
 - **Phase 2 Summary**: `docs/archive/PHASE-2-IMPLEMENTATION-SUMMARY.md` - What was implemented
 - **Task Automation**: `justfile` - All available commands (`just --list`)

@@ -144,6 +144,41 @@ in
   "wireguard-arwyn-devtower-intel-psk.age".publicKeys = devtowerIntelKeys;
 
   # ============================================================================
+  # devtower-intel Home WireGuard Tunnels (Per-Device)
+  # Desktop side (devtowerIntelKeys, modules/network/wireguard-home.nix): wg-home
+  # (UDP 51821, phone, hosts/devtower-intel/photo-sync.nix) and wg-laptop (UDP
+  # 51822, laptop-intel, hosts/devtower-intel/laptop-tunnel.nix), each with its
+  # own server key and PSK so one tunnel can be rotated alone.
+  # Laptop side (laptopIntelKeys, modules/network/wireguard-devtower.nix):
+  # laptop-intel's wg-devtower client key, its copy of the wg-laptop PSK, and
+  # the desktop's endpoint ("<WAN IPv4 or DDNS name>:51822", kept out of this
+  # public repo).
+  # wireguard-laptop-devtower-intel-psk.age and
+  # wireguard-devtower-laptop-intel-psk.age hold the same PSK, encrypted once
+  # per device. The phone holds its own key and types in the phone PSK.
+  # Setup and rotation: docs/PHONE-PHOTO-SYNC.md, docs/LAPTOP-TUNNEL.md.
+  # ============================================================================
+
+  "wireguard-home-devtower-intel-private.age".publicKeys = devtowerIntelKeys;
+  "wireguard-home-devtower-intel-phone-psk.age".publicKeys = devtowerIntelKeys;
+  "wireguard-laptop-devtower-intel-private.age".publicKeys = devtowerIntelKeys;
+  "wireguard-laptop-devtower-intel-psk.age".publicKeys = devtowerIntelKeys;
+  "wireguard-devtower-laptop-intel-private.age".publicKeys = laptopIntelKeys;
+  "wireguard-devtower-laptop-intel-psk.age".publicKeys = laptopIntelKeys;
+  "wireguard-devtower-endpoint-laptop-intel.age".publicKeys = laptopIntelKeys;
+
+  # laptop-intel -> devtower-intel (sam-desktop) SSH keys, over wg-devtower
+  # (modules/network/wireguard-devtower.nix, docs/LAPTOP-TUNNEL.md). The login
+  # key is itself passphrase-protected; the passphrase is kept only in
+  # Dashlane, deliberately with no *-passphrase.age escrow (unlike
+  # server-<name>-<host>-*.age): a copy decryptable on the same laptop would
+  # make the passphrase pointless. The sshfs key has no passphrase and is
+  # root-only; the desktop accepts it only on port 2222 from 10.201.0.2,
+  # chrooted to the data drive with forced SFTP (laptop-tunnel.nix).
+  "ssh-devtower-login-laptop-intel.age".publicKeys = laptopIntelKeys;
+  "ssh-devtower-sshfs-laptop-intel.age".publicKeys = laptopIntelKeys;
+
+  # ============================================================================
   # Malware Scanner Quarantine Encryption Keys (Per-Device)
   # Phase 7: Malware detection and threat protection
   # Each device has its own encryption key for quarantine storage

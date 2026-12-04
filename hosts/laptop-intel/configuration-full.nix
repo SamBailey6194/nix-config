@@ -52,6 +52,9 @@
     # arwyn-1 admin VPN (split tunnel, 10.100.0.0/24 only)
     ../../modules/network/wireguard-arwyn.nix
 
+    # devtower-intel thin-client tunnel (split tunnel, 10.201.0.1/32 only)
+    ../../modules/network/wireguard-devtower.nix
+
     # Tailscale: Temporary - will be replaced by Defguard + RustDesk (Syntek Infra repo)
     ../../modules/network/tailscale.nix
     ../../modules/network/remote-desktop.nix
@@ -172,6 +175,39 @@
   networking.wireguard-arwyn = {
     enable = true;
     address = "10.100.0.7/24";
+  };
+
+  # devtower-intel thin-client tunnel (docs/LAPTOP-TUNNEL.md): kitty + neovim
+  # over `ssh devtower` (10.201.0.1), heavy apps and storage on the desktop.
+  # Its own keys and port (UDP 51822, wg-laptop on the desktop), separate from
+  # the phone's wg-home. Left out (with a rebuild warning) until
+  # wireguard-devtower-laptop-intel-{private,psk}.age and
+  # wireguard-devtower-endpoint-laptop-intel.age are tracked.
+  # Outbound only: new inbound connections on wg-devtower are dropped.
+  networking.wireguard-devtower = {
+    enable = true;
+    # devtower-intel's wg-laptop public key (not secret)
+    serverPublicKey = "fqowGgjjjBJUziP5+GQMHadFpLmi1+vX121SOLQVOHA=";
+    # The endpoint comes from secrets/wireguard-devtower-endpoint-laptop-intel.age,
+    # one line "<WAN IPv4 or DDNS name>:51822", so the home address never
+    # appears in this public repo. Change it (e.g. to the DDNS name) by
+    # re-encrypting that file and rebuilding. Leave `endpoint` null: a
+    # literal here would be published.
+    endpointFromSecret = true;
+    endpointPort = 51822;
+    endpoint = null;
+
+    # `ssh devtower` uses this user's passphrase-protected login key
+    # (secrets/ssh-devtower-login-laptop-intel.age, passphrase in Dashlane only).
+    user = "sam-laptop";
+
+    # The desktop's ~/Data (the encrypted WD) at ~/devtower, mounted on first
+    # access over the tunnel with the root-only
+    # secrets/ssh-devtower-sshfs-laptop-intel.age key, which the desktop
+    # accepts only in its SFTP jail (port 2222, the data drive at /Data).
+    # Both keys are left out (with a rebuild warning) until their .age files
+    # are tracked.
+    sshfs.enable = true;
   };
 
   # LUKS encryption with TPM2 auto-unlock

@@ -38,6 +38,7 @@ mcp_config.json
 secrets/*
 !secrets/*.age
 !secrets/secrets.nix
+!secrets/agenix-rules.nix
 !secrets/README.md
 !secrets/.gitkeep
 

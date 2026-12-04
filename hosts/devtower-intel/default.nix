@@ -21,7 +21,8 @@ in
   imports = [
     ./hardware-configuration.nix
     ./connectivity.nix
-    ./photo-sync.nix # wg-home + weekly Syncthing photo upload (docs/PHONE-PHOTO-SYNC.md)
+    ./photo-sync.nix # wg-home + twice-weekly Syncthing phone backup (docs/PHONE-PHOTO-SYNC.md)
+    ./laptop-tunnel.nix # wg-laptop: laptop-intel SSH/Syncthing tunnel (docs/LAPTOP-TUNNEL.md)
     ./disk-prevention.nix
     ../../modules/hardware/intel-nvidia-desktop.nix
     ../../modules/filesystem/zram.nix # deduplicated with the full stage's own import
