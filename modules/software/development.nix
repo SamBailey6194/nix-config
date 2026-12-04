@@ -121,7 +121,11 @@ in
     postgresql
     sqlite
     mariadb           # MySQL-compatible database (client + server)
-    mycli             # Better MySQL/MariaDB CLI with auto-completion
+    # Better MySQL/MariaDB CLI with auto-completion. mycli 2.20.0 pins
+    # pycryptodomex~=3.23 but nixpkgs ships 3.24.1; drop once nixpkgs relaxes it.
+    (mycli.overridePythonAttrs (old: {
+      pythonRelaxDeps = (old.pythonRelaxDeps or [ ]) ++ [ "pycryptodomex" ];
+    }))
 
     # API testing
     postman

@@ -39,8 +39,8 @@
   # Backlight Control (brightnessctl installed in home packages)
   hardware.acpilight.enable = true;
 
-  # GPU monitoring: nvtop's AMD build (amdgpu)
-  environment.systemPackages = [ pkgs.nvtopPackages.amd ];
+  # GPU monitoring (nvtop covers amdgpu)
+  environment.systemPackages = [ pkgs.nvtop ];
 
   # Note: hardware.opengl options have been removed as they are deprecated.
   # DRI support is now automatically enabled when hardware.graphics.enable = true.

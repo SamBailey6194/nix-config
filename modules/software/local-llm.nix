@@ -11,7 +11,7 @@
 #                   creative/full only
 #   AI-02/devtower  RTX PRO 6000 Blackwell                  cudaCapabilities = [ "12.0" ]
 #                   once its NVIDIA card is configured (NVIDIA driver alongside
-#                   amd-desktop.nix, nvtopPackages.full), add to
+#                   amd-desktop.nix), add to
 #                   hosts/devtower/configuration-{dev,productivity,creative,full}.nix:
 #                     services.localLlm = { enable = true; cudaCapabilities = [ "12.0" ]; };
 #                   devtower-intel layers on those same files, which is why its

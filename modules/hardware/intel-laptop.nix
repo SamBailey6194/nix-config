@@ -36,6 +36,6 @@
   # (services.localLlm is off here by default).
   software.heavyMediaTools.enable = false;
 
-  # GPU monitoring: nvtop's Intel build (i915/Xe usage via DRM fdinfo)
-  environment.systemPackages = [ pkgs.nvtopPackages.intel ];
+  # GPU monitoring (nvtop covers i915/Xe usage via DRM fdinfo)
+  environment.systemPackages = [ pkgs.nvtop ];
 }

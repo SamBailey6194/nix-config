@@ -46,5 +46,5 @@
     "default.clock.min-quantum" = 128;
   };
 
-  environment.systemPackages = [ pkgs.nvtopPackages.nvidia ];
+  environment.systemPackages = [ pkgs.nvtop ];
 }

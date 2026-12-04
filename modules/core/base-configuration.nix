@@ -58,6 +58,7 @@
   # Note: Most software is now in modules/software/*.nix
   environment.systemPackages = with pkgs; [
     # Core utilities only
+    config.services.pipewire.package.jack  # pw-jack: run a JACK app on PipeWire (`pw-jack reaper`)
     vim
     wget
     git
@@ -84,7 +85,8 @@
     alsa.enable = true;
     alsa.support32Bit = true;
     pulse.enable = true;
-    jack.enable = true;
+    # No jack.enable: deprecated (global LD_LIBRARY_PATH). JACK-only apps run
+    # under `pw-jack <app>`, installed below.
 
     # Base audio config (can be overridden per-device)
     # Defaults — device modules (e.g. go-xlr.nix, which needs lower latency) may
