@@ -28,14 +28,15 @@ let
   # itself and its lock are unchanged.
   # The mkcert CA (modules/software/ddev-ca.nix) is installed from the policy
   # on every start, so profiles that MCP servers create fresh trust it too.
-  ddevCA = config.software.ddevCA.certificate or null;
+  # This host's CA and any other machine's it trusts (extraCertificates).
+  ddevCAs = lib.attrValues (config.software.ddevCA.trusted or { });
   withGeckoDdev = policies: policies
     // lib.optionalAttrs (policies ? Proxy.Passthrough) {
       Proxy = policies.Proxy // { Passthrough = policies.Proxy.Passthrough + ", .ddev.site"; };
     }
-    // lib.optionalAttrs (ddevCA != null) {
+    // lib.optionalAttrs (ddevCAs != [ ]) {
       Certificates = (policies.Certificates or { }) // {
-        Install = (policies.Certificates.Install or [ ]) ++ [ "${ddevCA}" ];
+        Install = (policies.Certificates.Install or [ ]) ++ map (c: "${c}") ddevCAs;
       };
     };
   geckoPolicies = file: withGeckoDdev (withGeckoDownloads (lib.importJSON (bs + file)).policies);

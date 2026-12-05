@@ -1,4 +1,4 @@
-{ config, pkgs, lib, ... }:
+{ config, pkgs, lib, osConfig ? { }, ... }:
 
 let
   # Language servers not carried by nixpkgs — see pkgs/*.nix for why.
@@ -882,6 +882,26 @@ in
       indent_guides = {
         enabled = true;
       };
+
+      # Remote development on devtower-intel over the wg-devtower tunnel
+      # (laptop-intel only; modules/network/wireguard-devtower.nix). The UI
+      # runs here; files, git, terminals and language servers run on the
+      # desktop. Zed connects through the `devtower` ssh alias, so the
+      # passphrase prompt appears in Zed and the dev-server port forwards
+      # come up with it. The desktop has the matching remote server
+      # preinstalled (home/devtower-intel.nix). Open a project with
+      # `zed ssh://devtower/~/Repos/<path>` or "Open Remote" in Zed.
+      # This file is read-only, so Zed cannot add recent remote projects
+      # here; pinned ones go in `projects`. ~/Repos is the desktop's whole
+      # repository tree, for browsing; opening a single repository instead
+      # keeps language servers and file watching to that project.
+      ssh_connections = lib.optionals (osConfig.networking.wireguard-devtower.enable or false) [
+        {
+          host = "devtower";
+          nickname = "devtower-intel";
+          projects = [ { paths = [ "~/Repos" ]; } ];
+        }
+      ];
     };
   };
 

@@ -1,4 +1,4 @@
-{ config, lib, osConfig ? { }, ... }:
+{ config, lib, pkgs, osConfig ? { }, ... }:
 
 let
   link = config.lib.file.mkOutOfStoreSymlink;
@@ -73,6 +73,15 @@ in
   # manual paths only - its lock_cmd serves SUPER+CTRL+L (loginctl
   # lock-session) and before_sleep_cmd still locks ahead of a manual suspend.
   services.hypridle.settings.listener = lib.mkForce [ ];
+
+  # Zed's remote server, for laptop-intel's Zed remote projects over the
+  # wg-laptop tunnel (home/modules/editor.nix, ssh_connections). Zed looks for
+  # ~/.zed_server/<remoteServerExecutableName> and its version must match the
+  # laptop's Zed exactly; both machines take zed-editor from the same
+  # flake.lock, so keep them rebuilt from the same commit. On a mismatch Zed
+  # falls back to downloading zed.dev's static build into ~/.zed_server.
+  home.file.".zed_server/${pkgs.zed-editor.remoteServerExecutableName}".source =
+    lib.getExe' pkgs.zed-editor.remote_server pkgs.zed-editor.remoteServerExecutableName;
 
   # The drive root in the home folder (a link to the root keeps Wine's drive
   # letter mapping; see davinciDriveLetter above).

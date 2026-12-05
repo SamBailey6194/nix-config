@@ -2,11 +2,10 @@
 
 {
   # Stage 6: Full
-  # Everything from creative + Cloud sync + All remaining features
+  # Everything from creative + all remaining features
 
   imports = [
     ./creative.nix
-    ../modules/cloud.nix     # Google Drive linked via rclone and fuse
   ];
 
   # Any remaining packages or configs

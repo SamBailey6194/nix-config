@@ -32,6 +32,13 @@
     initContent = ''
       PROMPT='%F{green}%B→%b %F{cyan}%B%~%b%f '
 
+      # Over SSH, lead with the host, e.g. "[ssh devtower-intel] → ~", so a
+      # remote shell never passes for a local one (the laptop also tints
+      # kitty while `ssh devtower` runs: home/laptop.nix).
+      if [[ -n $SSH_CONNECTION ]]; then
+        PROMPT='%F{magenta}%B[ssh %m]%b%f '"$PROMPT"
+      fi
+
       # Cyan input text color
       autoload -U colors && colors
       precmd () { print -Pn "\e[93m" }

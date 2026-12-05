@@ -32,6 +32,27 @@
   # sent; no --delete, so recordings cleared off the laptop stay on the
   # desktop. --mkpath creates ~/Documents/DnD there on the first run;
   # --partial lets an interrupted run resume a large recording.
+  # Tint kitty's background while an `ssh devtower` session is open, so a
+  # desktop shell (or nvim) is obvious at a glance; the prompt there also
+  # starts with "[ssh devtower-intel]" (home/modules/shell.nix). OSC 11 sets
+  # the background, OSC 111 restores kitty's theme colour once ssh exits,
+  # including after a dropped connection. Any ssh with `devtower` among its
+  # arguments counts; other hosts and non-kitty terminals are untouched.
+  programs.zsh.initContent = ''
+    ssh() {
+      local arg remote=0
+      for arg in "$@"; do [[ $arg == devtower ]] && remote=1; done
+      if (( remote )) && [[ -t 1 && $TERM == xterm-kitty ]]; then
+        printf '\e]11;#2a1b36\e\\'
+        command ssh "$@"
+        local rc=$?
+        printf '\e]111\e\\'
+        return $rc
+      fi
+      command ssh "$@"
+    }
+  '';
+
   programs.zsh.shellAliases.dndsync =
     "rsync -avh --progress --partial --mkpath ~/Documents/DnD/ devtower:Documents/DnD/";
 }

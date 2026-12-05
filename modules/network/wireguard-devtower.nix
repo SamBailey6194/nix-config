@@ -494,6 +494,33 @@ in
       description = "Login user on devtower-intel";
     };
 
+    localForwards = mkOption {
+      type = types.listOf (types.submodule {
+        options = {
+          port = mkOption {
+            type = types.port;
+            description = "Port on the laptop (bound to 127.0.0.1 only)";
+          };
+          to = mkOption {
+            type = types.str;
+            example = "localhost:443";
+            description = "host:port as seen from the desktop";
+          };
+        };
+      });
+      default = [ ];
+      example = [{ port = 3000; to = "localhost:3000"; }];
+      description = ''
+        LocalForward lines for the SSH alias: while any `ssh devtower`
+        session (or Zed's remote connection) is open, the laptop's
+        127.0.0.1:<port> reaches <to> on the desktop, so a dev server started
+        there opens in the laptop's browsers. They ride on port 22, so the
+        wg-laptop firewall needs no change. A port already taken on the laptop
+        (a second session, a local dev server) only gets a warning: ssh's
+        ExitOnForwardFailure is off by default.
+      '';
+    };
+
     sshIdentityFile = mkOption {
       type = types.nullOr types.str;
       default = null;
@@ -818,7 +845,8 @@ in
         Host ${cfg.sshAlias}
           HostName ${cfg.serverAddress}
           User ${cfg.sshUser}
-      '' + optionalString (identityFile != null) (
+      '' + concatMapStrings (f: "  LocalForward ${toString f.port} ${f.to}\n") cfg.localForwards
+      + optionalString (identityFile != null) (
         # Separate '' strings each lose their own indentation: indent here.
         concatMapStrings (l: "  ${l}\n") [
           "IdentityFile ${identityFile}"

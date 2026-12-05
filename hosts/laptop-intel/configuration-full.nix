@@ -208,7 +208,23 @@
     # Both keys are left out (with a rebuild warning) until their .age files
     # are tracked.
     sshfs.enable = true;
+
+    # Dev servers started over `ssh devtower` (or in a Zed remote project)
+    # open in this laptop's browsers at the same localhost port. DDEV's
+    # router listens on the desktop's 443, so DDEV sites are
+    # https://<project>.ddev.site:8443 here (the desktop's mkcert CA is
+    # trusted below via software.ddevCA.extraCertificates).
+    localForwards = [
+      { port = 3000; to = "localhost:3000"; } # Next.js, Express, Rails
+      { port = 5173; to = "localhost:5173"; } # Vite
+      { port = 8000; to = "localhost:8000"; } # Django, PHP built-in server
+      { port = 8443; to = "localhost:443"; } # DDEV router (HTTPS)
+    ];
   };
+
+  # devtower-intel's DDEV CA, for its sites through the 8443 forward above.
+  # This laptop's own CA (certs/mkcert/laptop-intel.pem, if any) stays trusted.
+  software.ddevCA.extraCertificates.devtower-intel = ../../certs/mkcert/devtower-intel.pem;
 
   # LUKS encryption with TPM2 auto-unlock
   # After rebuilding, run: just enroll-tpm2 <LUKS UUID from disks/hardware config>
