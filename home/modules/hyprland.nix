@@ -1,6 +1,14 @@
 { config, pkgs, lib, osConfig ? null, ... }:
 
 let
+  # SSH alias of the machine this one is a thin client to (laptop-intel ->
+  # devtower-intel), whose repositories dev-layout-pick also offers; empty
+  # elsewhere.
+  remoteHost =
+    if osConfig != null && (osConfig.networking.wireguard-devtower.enable or false)
+    then osConfig.networking.wireguard-devtower.sshAlias
+    else "";
+
   # Waybar's network module has no link-speed placeholder, so the bar's
   # network item is this script instead: "eno1 (1 Gbps): 192.168.1.183/24
   # -> 192.168.1.1". It follows the lowest-metric default route, so it shows
@@ -149,6 +157,16 @@ in
   # <account>/<project> directory under ~/Repos and hands the choice to
   # dev-layout.
   #
+  # On a thin client (networking.wireguard-devtower: laptop-intel) it also
+  # lists the desktop's repositories, as "devtower: <account>/<project>",
+  # first: every git checkout under the desktop's ~/Repos, found over the
+  # `devtower` ssh alias. Picking one runs `dev-layout --new --remote devtower
+  # ~/Repos/<path>` (Zed remote development, or Neovim over ssh). The listing
+  # is non-interactive (BatchMode), so it needs the login key already in the
+  # agent, i.e. one `ssh devtower` since login; if the tunnel is down or the
+  # key is locked the remote entries are left out with a notification and
+  # the local ones still show.
+  #
   # `--show dmenu` is explicit rather than `--dmenu` because programs.wofi
   # below sets `show = "drun"` in the config file, and the explicit mode flag
   # overrides it.
@@ -192,6 +210,8 @@ in
       set -euo pipefail
 
       root="''${DEV_LAYOUT_REPO_ROOT:-$HOME/Repos}"
+      remote_host=${lib.escapeShellArg remoteHost}
+      remote_prefix="$remote_host: "
 
       if [ ! -d "$root" ]; then
         notify-send --urgency=critical "dev-layout" "No repo root at $root"
@@ -203,7 +223,23 @@ in
         find "$root" -mindepth 2 -maxdepth 2 -type d -printf '%P\n' 2>/dev/null | sort
       )
 
-      if [ "''${#projects[@]}" -eq 0 ]; then
+      remote_projects=()
+      if [ -n "$remote_host" ]; then
+        # Git checkouts up to four levels down (claude-code-monitor sits at the
+        # top, the rest under <account>/), skipping node_modules. Paths come
+        # back relative to the remote ~/Repos.
+        if listing=$(timeout 8 ssh -o BatchMode=yes -o ConnectTimeout=4 \
+            -o ClearAllForwardings=yes "$remote_host" \
+            'cd ~/Repos && find . -mindepth 2 -maxdepth 5 -name node_modules -prune -o -name .git -printf "%h\n" | sed "s|^\./||" | sort -u' \
+            2>/dev/null); then
+          mapfile -t remote_projects < <(printf '%s\n' "$listing" | sed '/^$/d')
+        else
+          notify-send "dev-layout" \
+            "$remote_host repos not listed: tunnel down, or run 'ssh $remote_host' once to unlock the key."
+        fi
+      fi
+
+      if [ "''${#projects[@]}" -eq 0 ] && [ "''${#remote_projects[@]}" -eq 0 ]; then
         notify-send --urgency=critical "dev-layout" "No projects found under $root"
         exit 1
       fi
@@ -225,10 +261,24 @@ in
 
       # wofi exits non-zero when dismissed with Escape — that is a normal
       # cancel, not a failure, so leave quietly without a notification.
-      choice=$(printf '%s\n' "''${projects[@]}" \
-        | ''${WOFI:-wofi} --show dmenu --prompt "$prompt") || exit 0
+      choice=$(
+        {
+          if [ "''${#remote_projects[@]}" -gt 0 ]; then
+            printf "$remote_prefix%s\n" "''${remote_projects[@]}"
+          fi
+          if [ "''${#projects[@]}" -gt 0 ]; then
+            printf '%s\n' "''${projects[@]}"
+          fi
+        } | ''${WOFI:-wofi} --show dmenu --prompt "$prompt"
+      ) || exit 0
 
       [ -n "$choice" ] || exit 0
+
+      if [ -n "$remote_host" ] && [ "''${choice#"$remote_prefix"}" != "$choice" ]; then
+        # The ~ is for the remote side to expand, so it stays quoted here.
+        # shellcheck disable=SC2088
+        exec dev-layout --new --remote "$remote_host" "~/Repos/''${choice#"$remote_prefix"}" "$@"
+      fi
 
       exec dev-layout --new "$root/$choice" "$@"
     '')

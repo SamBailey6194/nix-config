@@ -159,7 +159,16 @@ fn run() -> Result<()> {
             Ok(())
         }
         Mode::NixConfig { editor } => nix_config_layout(editor),
-        Mode::New { path, editor } => new_dev_space(path.as_deref(), editor),
+        Mode::New {
+            path,
+            editor,
+            remote: None,
+        } => new_dev_space(path.as_deref(), editor),
+        Mode::New {
+            path,
+            editor,
+            remote: Some(host),
+        } => new_remote_dev_space(&host, path.as_deref(), editor),
     }
 }
 
@@ -173,6 +182,9 @@ enum Mode {
     New {
         path: Option<String>,
         editor: Editor,
+        /// SSH host (an alias from ssh_config) the project lives on, for a
+        /// remote dev space; `None` for a local one.
+        remote: Option<String>,
     },
 }
 
@@ -180,12 +192,24 @@ fn parse_args(args: Vec<String>) -> Result<Mode> {
     let mut new_space = false;
     let mut path: Option<String> = None;
     let mut editor = Editor::Zed;
+    let mut remote: Option<String> = None;
 
-    for arg in args {
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
         match arg.as_str() {
             "-h" | "--help" => return Ok(Mode::Help),
             "--new" => new_space = true,
             "--nvim" => editor = Editor::Neovim,
+            "--remote" => {
+                let host = args
+                    .next()
+                    .context("--remote needs an SSH host, e.g. '--remote devtower'.")?;
+                ensure!(
+                    is_plain_host(&host),
+                    "'{host}' is not a usable SSH host alias for --remote."
+                );
+                remote = Some(host);
+            }
             other if other.starts_with('-') => {
                 bail!("Unknown option '{other}'. Run 'dev-layout --help' for usage.")
             }
@@ -199,8 +223,21 @@ fn parse_args(args: Vec<String>) -> Result<Mode> {
     }
 
     if new_space {
-        Ok(Mode::New { path, editor })
+        ensure!(
+            remote.is_none() || path.is_some(),
+            "--remote needs the project path on that host, e.g. \
+             'dev-layout --new --remote devtower ~/Repos/personal/some-project'."
+        );
+        Ok(Mode::New {
+            path,
+            editor,
+            remote,
+        })
     } else {
+        ensure!(
+            remote.is_none(),
+            "--remote only applies to --new; the default mode always opens the local nix-config repo."
+        );
         // Mode A always opens the nix-config repo, so a stray path argument
         // would be silently ignored. Say so rather than pretend.
         if let Some(path) = path {
@@ -228,6 +265,11 @@ fn print_help() {
     );
     println!("    dev-layout --nvim          as above, but Neovim in Kitty instead of Zed");
     println!("                               (combines with --new)");
+    println!("    dev-layout --new --remote HOST PATH");
+    println!("                               dev layout for a project on HOST (an ssh");
+    println!("                               alias); PATH is absolute or ~/-relative there.");
+    println!("                               Zed uses its SSH remote development, Neovim");
+    println!("                               runs over ssh -t in a tinted Kitty");
     println!("    dev-layout --help          show this help");
     println!();
     println!("SHAPE:");
@@ -656,6 +698,263 @@ fn pool_rules_expression(target: u32, title: Option<&str>, editor: Editor) -> Re
          if store then store[name] = rule end; \
          end)()"
     ))
+}
+
+// ── Mode B over SSH: a project on another machine ─────────────────────
+//
+// laptop-intel works as a thin client to devtower-intel, so the picker
+// (`dev-layout-pick`) also lists the desktop's repositories and hands them
+// here as `--remote <host> ~/Repos/<account>/<project>`. The editor runs
+// against the remote checkout:
+//
+//   Zed     `zeditor -n ssh://<host>/<path>`: Zed's own remote development
+//           (UI here; files, git, terminals and language servers there).
+//   Neovim  Kitty running `ssh -t <host> 'cd <path> && exec nvim'`.
+//
+// Neovim's window keeps its per-workspace Kitty class, so it is placed by the
+// same pool rule as a local one. Zed's cannot be: a remote Zed window maps
+// with the title "empty project" and only takes the folder name once the SSH
+// connection is up, after the moment a title rule is checked. So the remote
+// Zed window is found by ADDRESS instead: every Zed window that exists before
+// the launch is noted, the first new one is the project's, and it is moved
+// onto the pool workspace (from wherever the overflow handler parked it).
+
+/// Background for a remote Neovim layout's Kitty: the tint the laptop's `ssh`
+/// wrapper gives an interactive `ssh devtower` (home/laptop.nix), so a remote
+/// editor is never mistaken for a local one.
+const REMOTE_KITTY_BACKGROUND: &str = "#2a1b36";
+
+/// Zed's window class, as `hyprctl clients -j` reports it.
+const ZED_CLASS: &str = "dev.zed.Zed";
+
+/// How long a remote Zed window may take to appear. Longer than `WINDOW_WAIT`:
+/// a cold Zed start is slower than a Kitty one.
+const REMOTE_ZED_WAIT: Duration = Duration::from_secs(20);
+
+/// An SSH host alias safe to pass as one argument and to put in a URL: no
+/// option-looking leading dash, no spaces, slashes or shell syntax.
+fn is_plain_host(host: &str) -> bool {
+    !host.is_empty()
+        && !host.starts_with('-')
+        && host
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "._-@".contains(c))
+}
+
+/// A project on another machine. The path is kept as given (absolute, or
+/// relative to the remote home as `~/...`): it is never resolved here, the
+/// remote side does that.
+struct RemoteProject {
+    host: String,
+    path: String,
+}
+
+fn resolve_remote_project(host: &str, path: &str) -> Result<RemoteProject> {
+    ensure!(
+        path.starts_with('/') || path.starts_with("~/"),
+        "Remote project path '{path}' must be absolute or start with '~/'."
+    );
+    ensure!(
+        !path.contains('\n') && !path.contains('\0'),
+        "Remote project path '{path}' contains a newline or NUL."
+    );
+
+    let path = path.trim_end_matches('/');
+    let name = path.rsplit('/').next().unwrap_or("");
+    ensure!(
+        !name.is_empty() && name != "~" && name != "." && name != "..",
+        "Remote project path '{path}' has no usable folder name."
+    );
+
+    Ok(RemoteProject {
+        host: host.to_string(),
+        path: path.to_string(),
+    })
+}
+
+/// The `ssh://` URL Zed's CLI opens: `ssh://host/abs/path` for an absolute
+/// path, `ssh://host/~/rel` for one under the remote home.
+fn zed_remote_url(project: &RemoteProject) -> String {
+    let path = project.path.strip_prefix('/').unwrap_or(&project.path);
+    format!("ssh://{}/{}", project.host, path)
+}
+
+/// Single-quote `text` for a POSIX shell.
+fn sh_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
+/// The command the remote login shell runs for a Neovim layout. A leading
+/// `~/` stays outside the quotes so the remote shell expands it.
+fn remote_nvim_command(path: &str) -> String {
+    let dir = match path.strip_prefix("~/") {
+        Some(rest) => format!("~/{}", sh_quote(rest)),
+        None => sh_quote(path),
+    };
+    format!("cd -- {dir} && exec nvim")
+}
+
+fn spawn_remote_editor(editor: Editor, project: &RemoteProject, nvim_class: &str) -> Result<()> {
+    let mut command = match editor {
+        Editor::Zed => {
+            let mut c = Command::new("zeditor");
+            c.arg("-n").arg(zed_remote_url(project));
+            c
+        }
+        Editor::Neovim => {
+            let mut c = Command::new("kitty");
+            c.args(["--class", nvim_class])
+                .args(["-o", &format!("background={REMOTE_KITTY_BACKGROUND}")])
+                .arg("-e")
+                .arg("ssh")
+                // -t: nvim needs a terminal. LogLevel=ERROR hides the
+                // "could not request local forwarding" warnings when another
+                // session already holds the alias's port forwards.
+                .args(["-t", "-o", "LogLevel=ERROR"])
+                .arg(&project.host)
+                .arg(remote_nvim_command(&project.path));
+            c
+        }
+    };
+
+    command
+        .spawn()
+        .with_context(|| format!("Failed to launch {}", editor.name()))?;
+    Ok(())
+}
+
+fn new_remote_dev_space(host: &str, path: Option<&str>, editor: Editor) -> Result<()> {
+    let _lock = PoolLock::acquire()?;
+
+    let path = path.context("--remote needs the project path on that host.")?;
+    let project = resolve_remote_project(host, path)?;
+    let target = first_free_pool_workspace()?;
+
+    println!(
+        "{} {}:{} {} {}",
+        "Launching remote dev layout for".green(),
+        project.host.cyan(),
+        project.path.cyan(),
+        "on workspace".green(),
+        target.to_string().cyan()
+    );
+
+    match editor {
+        Editor::Neovim => {
+            register_pool_rules(target, None, editor)?;
+            spawn_remote_editor(editor, &project, &pool_nvim_class(target))?;
+        }
+        Editor::Zed => {
+            let before = zed_window_addresses(&hyprctl_stdout(&["clients", "-j"])?)?;
+            spawn_remote_editor(editor, &project, "")?;
+            let address = wait_for_new_zed_window(&before)?;
+            move_window_to_workspace(&address, target)?;
+        }
+    }
+
+    wait_for_workspace_windows(target, LAYOUT_WINDOWS)?;
+    focus_workspace(target)?;
+
+    println!(
+        "{} {}",
+        "Remote dev layout ready on workspace".green(),
+        target.to_string().cyan()
+    );
+    Ok(())
+}
+
+/// Poll until a Zed window that was not in `before` appears; return its address.
+fn wait_for_new_zed_window(before: &[String]) -> Result<String> {
+    let deadline = Instant::now() + REMOTE_ZED_WAIT;
+    loop {
+        let now = zed_window_addresses(&hyprctl_stdout(&["clients", "-j"])?)?;
+        if let Some(address) = now.into_iter().find(|a| !before.contains(a)) {
+            return Ok(address);
+        }
+        if Instant::now() >= deadline {
+            bail!(
+                "No new Zed window appeared within {}s; check Zed's remote connection.",
+                REMOTE_ZED_WAIT.as_secs()
+            );
+        }
+        thread::sleep(WINDOW_POLL_INTERVAL);
+    }
+}
+
+/// Move the window at `address` onto `workspace` without following it.
+fn move_window_to_workspace(address: &str, workspace: u32) -> Result<()> {
+    ensure!(
+        address.len() > 2
+            && address.starts_with("0x")
+            && address[2..].chars().all(|c| c.is_ascii_hexdigit()),
+        "Unexpected window address '{address}'."
+    );
+    let class = lua_string(ZED_CLASS)?;
+    let expression = format!(
+        "function() for _, w in ipairs(hl.get_windows({{ class = {class} }})) do \
+         if w.address == \"{address}\" then \
+         hl.dispatch(hl.dsp.window.move({{ window = w, workspace = {workspace}, follow = false }})) \
+         end end end"
+    );
+    hyprctl(&["dispatch", expression.as_str()])
+        .with_context(|| format!("Failed to move the Zed window to workspace {workspace}"))
+}
+
+/// Addresses of every Zed window in `hyprctl clients -j`, with the same
+/// key-scanning approach as `parse_workspace_windows`.
+///
+/// Each client object opens with its own "address" key, a `0x...` hex value,
+/// so a client's "class" lies between its address and the next client's. The
+/// nested "workspace" object has an "address" key too, but its value is the
+/// workspace id ("51"), so only `0x` values count as a client boundary.
+/// `"initialClass":` differs in case and is not matched.
+fn zed_window_addresses(json: &str) -> Result<Vec<String>> {
+    const ADDRESS_KEY: &str = "\"address\":";
+    const CLASS_KEY: &str = "\"class\":";
+
+    let trimmed = json.trim();
+    ensure!(
+        trimmed.starts_with('[') && trimmed.ends_with(']'),
+        "hyprctl clients -j did not return a JSON array."
+    );
+
+    // (start of the client's text after its address, the address)
+    let mut clients: Vec<(usize, String)> = Vec::new();
+    let mut offset = 0;
+    while let Some(pos) = trimmed[offset..].find(ADDRESS_KEY) {
+        let value_start = offset + pos + ADDRESS_KEY.len();
+        if let Some(value) = read_json_string(&trimmed[value_start..]) {
+            if value.starts_with("0x") {
+                clients.push((value_start, value));
+            }
+        }
+        offset = value_start;
+    }
+
+    let mut found = Vec::new();
+    for (i, (start, address)) in clients.iter().enumerate() {
+        let end = clients.get(i + 1).map_or(trimmed.len(), |(next, _)| *next);
+        let object = &trimmed[*start..end];
+        let class = object
+            .find(CLASS_KEY)
+            .and_then(|pos| read_json_string(&object[pos + CLASS_KEY.len()..]));
+        if class.as_deref() == Some(ZED_CLASS) {
+            found.push(address.clone());
+        }
+    }
+    Ok(found)
+}
+
+/// Read a leading JSON string without escapes (addresses and class names have
+/// none); `None` if it is not one.
+fn read_json_string(text: &str) -> Option<String> {
+    let body = text.trim_start().strip_prefix('"')?;
+    let end = body.find('"')?;
+    let value = &body[..end];
+    if value.contains('\\') {
+        return None;
+    }
+    Some(value.to_string())
 }
 
 /// Find the lowest workspace in the pool that holds no windows.
@@ -1161,12 +1460,100 @@ mod tests {
         // Flag order does not matter: dev-layout-pick appends --nvim AFTER
         // the path it picked.
         match parse_args(args(&["--new", "/some/project", "--nvim"])).unwrap() {
-            Mode::New { path, editor } => {
+            Mode::New {
+                path,
+                editor,
+                remote,
+            } => {
+                assert_eq!(remote, None);
                 assert_eq!(path.as_deref(), Some("/some/project"));
                 assert_eq!(editor, Editor::Neovim);
             }
             _ => panic!("expected Mode B"),
         }
+    }
+
+    // ── Remote dev spaces ─────────────────────────────────────────────
+
+    #[test]
+    fn remote_flag_takes_a_host_and_needs_a_path() {
+        match parse_args(args(&[
+            "--new",
+            "--remote",
+            "devtower",
+            "~/Repos/personal/x",
+            "--nvim",
+        ]))
+        .unwrap()
+        {
+            Mode::New {
+                path,
+                editor,
+                remote,
+            } => {
+                assert_eq!(remote.as_deref(), Some("devtower"));
+                assert_eq!(path.as_deref(), Some("~/Repos/personal/x"));
+                assert_eq!(editor, Editor::Neovim);
+            }
+            _ => panic!("expected Mode B"),
+        }
+        assert!(parse_args(args(&["--new", "--remote"])).is_err());
+        assert!(parse_args(args(&["--new", "--remote", "devtower"])).is_err());
+        assert!(parse_args(args(&["--remote", "devtower"])).is_err());
+        assert!(parse_args(args(&["--new", "--remote", "-oProxyCommand=x", "/p"])).is_err());
+        assert!(parse_args(args(&["--new", "--remote", "a b", "/p"])).is_err());
+    }
+
+    #[test]
+    fn remote_paths_must_be_absolute_or_home_relative() {
+        assert!(resolve_remote_project("devtower", "Repos/x").is_err());
+        assert!(resolve_remote_project("devtower", "~").is_err());
+        assert!(resolve_remote_project("devtower", "~/").is_err());
+        assert!(resolve_remote_project("devtower", "/").is_err());
+        let p = resolve_remote_project("devtower", "~/Repos/personal/x/").unwrap();
+        assert_eq!(p.path, "~/Repos/personal/x");
+    }
+
+    #[test]
+    fn zed_remote_urls() {
+        let home = resolve_remote_project("devtower", "~/Repos/personal/x").unwrap();
+        assert_eq!(zed_remote_url(&home), "ssh://devtower/~/Repos/personal/x");
+        let abs = resolve_remote_project("devtower", "/srv/project").unwrap();
+        assert_eq!(zed_remote_url(&abs), "ssh://devtower/srv/project");
+    }
+
+    #[test]
+    fn remote_nvim_command_quotes_the_path() {
+        assert_eq!(
+            remote_nvim_command("~/Repos/personal/x"),
+            "cd -- ~/'Repos/personal/x' && exec nvim"
+        );
+        assert_eq!(
+            remote_nvim_command("/srv/it's here"),
+            r"cd -- '/srv/it'\''s here' && exec nvim"
+        );
+    }
+
+    #[test]
+    fn finds_zed_window_addresses() {
+        let json = r#"[{
+            "address": "0x5887e4115020", "mapped": true,
+            "workspace": { "address": "31", "id": 31, "name": "31" },
+            "class": "dev.zed.Zed", "title": "nix-config",
+            "initialClass": "dev.zed.Zed"
+        },{
+            "address": "0x5887e516ef10",
+            "workspace": { "address": "51", "id": 51 },
+            "class": "kitty", "title": "dev.zed.Zed \"address\": x",
+            "initialClass": "dev.zed.Zed"
+        },{
+            "address": "0xabc", "class": "dev.zed.Zed", "title": "empty project"
+        }]"#;
+        assert_eq!(
+            zed_window_addresses(json).unwrap(),
+            vec!["0x5887e4115020".to_string(), "0xabc".to_string()]
+        );
+        assert!(zed_window_addresses("not json").is_err());
     }
 
     #[test]

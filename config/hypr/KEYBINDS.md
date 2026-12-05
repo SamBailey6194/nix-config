@@ -40,6 +40,13 @@ the 32-40 dev pool. With all nine already holding windows it raises a
 notification and stops — close a dev space, or switch to one of them and work
 there.
 
+On laptop-intel the picker lists devtower-intel's repositories first, as
+`devtower: <account>/<project>`. Picking one opens the desktop's checkout:
+Zed through its SSH remote development, or Neovim over `ssh devtower` in a
+purple-tinted Kitty. The list needs the tunnel up and the login key unlocked
+(one `ssh devtower` since login); otherwise only local projects show, with a
+notification saying why.
+
 From a terminal you can skip the picker: `dev-layout --new [--nvim] <path>`.
 
 Both layouts are a single window filling the workspace. A Zed layout is Zed
