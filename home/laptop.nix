@@ -25,4 +25,13 @@
     content = ../config/hypr/devices/laptop-intel.lua;
     autoLoad = true;
   };
+
+  # Copy D&D session recordings (meeting-notes dndDir) to devtower-intel over
+  # the wg-devtower tunnel, using the `devtower` ssh alias
+  # (modules/network/wireguard-devtower.nix). Only new or changed files are
+  # sent; no --delete, so recordings cleared off the laptop stay on the
+  # desktop. --mkpath creates ~/Documents/DnD there on the first run;
+  # --partial lets an interrupted run resume a large recording.
+  programs.zsh.shellAliases.dndsync =
+    "rsync -avh --progress --partial --mkpath ~/Documents/DnD/ devtower:Documents/DnD/";
 }

@@ -139,6 +139,7 @@ Equivalents in a terminal: `just lock`, `just sleep`, `just logout`.
 | `SUPER + CTRL + 1-9, 0`  | Switch to workspace 21-30     |
 | `SUPER + ALT + 1-9, 0`   | Switch to workspace 31-40     |
 | `SUPER + CTRL + SHIFT + 1-9, 0` | Switch to workspace 41-50 |
+| `SUPER + G`, then `1-9, 0` (+ `SHIFT` / `CTRL` / `ALT` / `CTRL + SHIFT`) | Go to that workspace (same banks; for the laptop keyboard, which can't send `SUPER + ALT`) |
 | `SUPER + .`, then `1-9, 0` (+ `SHIFT` / `CTRL` / `ALT` / `CTRL + SHIFT`) | Move window to that workspace (same banks) |
 | `SUPER + .`, then `Esc`  | Cancel the move               |
 | Numpad `1-9, 0`          | Same as the top-row numbers in every bind above, NumLock on or off |

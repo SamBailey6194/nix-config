@@ -354,6 +354,25 @@ hl.define_submap("move-window", "reset", function()
     hl.bind("escape", hl.dsp.submap("reset"))
 end)
 
+-- Going to a workspace through a submap, for keyboards that cannot send
+-- SUPER + ALT: laptop-intel's built-in keyboard drops Alt entirely while
+-- SUPER is held (no key event reaches Hyprland, so SUPER + ALT + 1 arrives
+-- as SUPER + 1). SUPER + G, then the same chord as the move submap: 1 -> ws
+-- 1, SHIFT + 1 -> ws 11, CTRL + 1 -> ws 21, ALT + 1 -> ws 31, CTRL + SHIFT +
+-- 1 -> ws 41. The submap resets after one jump; Escape cancels.
+hl.bind(mod .. " + G", hl.dsp.submap("goto-workspace"),
+    { description = "Go to workspace: then 1-0 (1-10), SHIFT (11-20), CTRL (21-30), ALT (31-40), CTRL+SHIFT (41-50)" })
+hl.define_submap("goto-workspace", "reset", function()
+    for _, bank in ipairs(banks) do
+        for i = 1, 10 do
+            for _, key in ipairs(vars.number_keys(i % 10)) do
+                hl.bind(bank[1] .. key, hl.dsp.focus({ workspace = bank[2] + i }))
+            end
+        end
+    end
+    hl.bind("escape", hl.dsp.submap("reset"))
+end)
+
 -- Special workspace (scratchpad)
 hl.bind(mod .. " + S",         hl.dsp.workspace.toggle_special("magic"))
 hl.bind(mod .. " + SHIFT + S", hl.dsp.window.move({ workspace = "special:magic" }))
