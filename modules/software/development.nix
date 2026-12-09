@@ -43,6 +43,10 @@ let
   # phone. See pkgs/android-emulator.nix.
   android-emulator = pkgs.callPackage ../../pkgs/android-emulator.nix { };
 
+  # iPhone counterpart to adb, pinned ahead of nixpkgs (whose copy is old and
+  # does not evaluate); see pkgs/pymobiledevice3.nix.
+  pymobiledevice3 = pkgs.callPackage ../../pkgs/pymobiledevice3.nix { };
+
   # scrcpy with its screenshots and recordings kept somewhere fixed; see
   # pkgs/phone-mirror.nix. Where the data drive is mounted (devtower-intel),
   # they follow its layout (docs/SHARED-DATA-DRIVES.md) through ~/Data, the
@@ -95,6 +99,11 @@ in
   # Android SDK licence is accepted — this line is that acceptance. Scoped to the
   # hosts that import this module, which are the ones that get the emulator.
   nixpkgs.config.android_sdk.accept_license = true;
+
+  # usbmuxd multiplexes the iPhone's USB connection; pymobiledevice3 and
+  # libimobiledevice both talk to the phone through its socket. The module adds
+  # the udev rules that start it when an Apple device is plugged in.
+  services.usbmuxd.enable = true;
 
   environment.systemPackages = with pkgs; [
     # Version Control
@@ -322,6 +331,14 @@ in
                                 #   --screenshot saved to fixed folders
     android-emulator            # virtual Pixel 8 Pro: `android-emulator app.apk`
                                 #   (see the let block above; needs KVM)
+
+    # iPhone (no shell without a jailbreak: only the services Apple exposes)
+    # First connection: unlock the phone and accept "Trust This Computer".
+    pymobiledevice3             # adb-alike: apps, syslog, afc, screenshots,
+                                #   port forwards, backups (see the let block)
+    libimobiledevice            # idevicepair, ideviceinfo, idevicesyslog… —
+                                #   stable nixpkgs fallback, weaker on iOS 17+
+    ifuse                       # mount the phone's media area (DCIM) as files
 
     # TeX
     texlab                      # LaTeX/BibTeX LSP (build, forward search, refs)
