@@ -17,8 +17,14 @@
     # modules/software/development.nix resolves to the flake build, not the
     # nixpkgs one; stages 3–5 get nixpkgs' codex. Drop this overlay entry to
     # fall back.
+    #
+    # The override swaps in zlib because nixpkgs removed the `libz` package
+    # (December 2026) and codex-cli-nix's package.nix still takes it. Drop the
+    # override once upstream switches to zlib.
     (final: prev: {
-      codex = inputs.codex-cli-nix.packages.${prev.stdenv.hostPlatform.system}.default;
+      codex = inputs.codex-cli-nix.packages.${prev.stdenv.hostPlatform.system}.default.override {
+        libz = final.zlib;
+      };
     })
 
     # Rust CLI tools from this repository
