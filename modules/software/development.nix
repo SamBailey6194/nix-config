@@ -1,4 +1,4 @@
-{ config, pkgs, ... }:
+{ config, lib, pkgs, ... }:
 
 let
   # Language servers that nixpkgs does not carry, plus one it carries too old to
@@ -80,6 +80,37 @@ let
   # graphify must stay system-wide: its skills record the profile path
   # /run/current-system/sw/bin/graphify-python (see pkgs/graphify/default.nix).
   code-review-graph = pkgs.callPackage ../../pkgs/code-review-graph.nix { };
+
+  # TEMPORARY: kcat without Avro/Schema Registry support. Its libserdes
+  # dependency fails to compile against glibc 2.44 (tinycthread redeclares
+  # pthread_once), which fails the whole system build. kcat's configure
+  # detects avro-c and libserdes, so with both null it builds without them;
+  # plain produce/consume/metadata (-P, -C, -L) is unaffected. Drop this
+  # binding once nixpkgs' libserdes builds again.
+  kcat = pkgs.kcat.override {
+    avro-c = null;
+    libserdes = null;
+  };
+
+  # cargo-xwin cross-compiles to x86_64-pc-windows-msvc (the target Windows CI
+  # runners build) and needs clang-cl, lld-link and llvm-lib on PATH. They are
+  # put on cargo-xwin's PATH only, not the system's, so an unwrapped clang never
+  # shadows a project's own. One-time setup: `rustup target add
+  # x86_64-pc-windows-msvc`; the first build downloads the MSVC CRT and Windows
+  # SDK into ~/.cache/cargo-xwin, which accepts Microsoft's licence for them.
+  # `cargo xwin test` runs the test binaries under Wine (wineWow64Packages below).
+  cargo-xwin = pkgs.symlinkJoin {
+    name = "cargo-xwin-with-llvm-${pkgs.cargo-xwin.version}";
+    paths = [ pkgs.cargo-xwin ];
+    nativeBuildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      wrapProgram $out/bin/cargo-xwin --prefix PATH : ${pkgs.lib.makeBinPath [
+        pkgs.llvmPackages.clang-unwrapped
+        pkgs.llvmPackages.lld
+        pkgs.llvmPackages.llvm
+      ]}
+    '';
+  };
   graphify = pkgs.callPackage ../../pkgs/graphify { };
 in
 {
@@ -123,6 +154,42 @@ in
     docker
     docker-compose
     ddev              # Docker-based local PHP+Node.js dev environments
+    podman-compose    # compose files under rootless Podman (`podman compose`
+                      #   would otherwise pick docker-compose first)
+    buildah           # OCI image builds without a daemon (what `podman build` uses)
+    skopeo            # inspect/copy images between registries without pulling
+    dive              # browse image layers and wasted space
+
+    # Kubernetes, run locally. kind and minikube both run a cluster inside
+    # Docker or Podman (kind: KIND_EXPERIMENTAL_PROVIDER=podman; minikube:
+    # --driver=docker|podman|kvm2, kvm2 through libvirtd below).
+    kubectl
+    kubernetes-helm   # helm (helm-ls is already wired into Zed and Neovim)
+    kind              # Kubernetes in containers; quick throwaway clusters
+    minikube          # Kubernetes with addons (ingress, metrics-server)
+    kustomize
+    k9s               # terminal UI for clusters
+    kubectx           # kubectx / kubens context and namespace switching
+    stern             # tail logs across pods
+
+    # Message brokers, caches and queues. These are the servers and CLIs, for
+    # one-off local runs (`redis-server --port 6380`, `valkey-server`,
+    # `rabbitmq-server`, kafka-server-start.sh in KRaft mode); none runs as a
+    # system service, so project stacks in Docker/Podman keep their ports.
+    # Bull/BullMQ is a Node library on top of Redis or Valkey: nothing to
+    # install beyond one of the two.
+    (lib.hiPrio redis) # redis-server, redis-cli. hiPrio: valkey also ships
+                      #   redis-* compatibility names; these stay real Redis
+    valkey            # valkey-server, valkey-cli
+    apacheKafka       # broker plus kafka-topics.sh, kafka-console-*.sh, etc.
+    kcat              # Kafka producer/consumer/metadata CLI
+    rabbitmq-server   # rabbitmq-server, rabbitmqctl, rabbitmq-plugins
+    rabbitmqadmin-ng  # rabbitmqadmin: management HTTP API CLI
+
+    # Provisioning
+    ansible
+    opentofu          # tofu: Terraform-compatible (terraform-ls is in the editors)
+
     bubblewrap        # bwrap: unprivileged sandboxing. syntek-evaluation's
                       #   Antigravity catalog runs `agy --version` inside it
 
@@ -168,6 +235,16 @@ in
     # Rust toolchain via rustup (provides rustc, cargo, rustfmt, clippy)
     # After install: rustup default stable && rustup component add rust-analyzer
     rustup
+
+    # Building Rust CLIs for other operating systems. Linux and Windows build
+    # here; macOS cannot (Apple's SDK licence ties it to Apple hardware), so its
+    # leg runs on a Mac or a macOS CI runner. Real Windows and WSL runs use the
+    # dual-boot Windows or a Windows CI runner; Wine is a fast smoke test only.
+    cargo-xwin          # x86_64-pc-windows-msvc (wrapped; see the let block)
+    cargo-zigbuild      # Linux targets against a chosen glibc, and musl
+    zig                 #   (the linker cargo-zigbuild drives)
+    cargo-cross         # `cross build/test` in target containers (Docker/Podman)
+    wineWow64Packages.stable # run Windows test binaries (`cargo xwin test`)
 
     # Cargo subcommands. These are plain binaries (`cargo foo` runs
     # `cargo-foo` from PATH), so they work with whichever rustup toolchain is
@@ -442,6 +519,18 @@ in
     enable = true;
     enableOnBoot = true;
   };
+
+  # Rootless Podman alongside Docker, for probing dev stacks without a root
+  # daemon (syntek-base MAP-FRAMEWORK-NEUTRAL-FOUNDATION N-034). Run it as the
+  # user: `podman`, `podman-compose`, or `systemctl --user start podman.socket`
+  # for a Docker-API socket at $XDG_RUNTIME_DIR/podman/podman.sock. The
+  # subuid/subgid ranges rootless needs come from isNormalUser
+  # (autoSubUidGidRange). dockerCompat and dockerSocket stay off: both assert
+  # against virtualisation.docker, and `docker` must keep meaning Docker.
+  # net.ipv4.ip_unprivileged_port_start is deliberately left at 1024, so a
+  # rootless container still cannot bind ports below it (port 81 included);
+  # the probe should measure that, not have it hidden.
+  virtualisation.podman.enable = true;
 
   # Enable virtualization for VMs
   virtualisation.libvirtd = {
