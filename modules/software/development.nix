@@ -188,7 +188,13 @@ in
 
     # Provisioning
     ansible
+    ansible-lint      # rung 1 of the Debian ladder: caught broken Jinja that
+                      #   `ansible-playbook --syntax-check` passed (N-023)
+    cloud-utils       # cloud-localds: cloud-init seed ISOs for throwaway Debian/Ubuntu lab VMs
     opentofu          # tofu: Terraform-compatible (terraform-ls is in the editors)
+
+    # Benchmarking
+    hyperfine         # command benchmarks: the Bun vs Node and bun vs pnpm runs
 
     bubblewrap        # bwrap: unprivileged sandboxing. syntek-evaluation's
                       #   Antigravity catalog runs `agy --version` inside it
