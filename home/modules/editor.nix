@@ -21,9 +21,15 @@ let
     "kubernetes/**/*.{yaml,yml}"
     "manifests/**/*.{yaml,yml}"
     "deploy/**/*.{yaml,yml}"
+    "kustomize/**/*.{yaml,yml}"
+    "overlays/**/*.{yaml,yml}"
     "!templates/**"
     "!charts/**"
     "!kustomization.{yaml,yml}"
+    # Kustomize patches are partial manifests (or JSON 6902 op lists), so the
+    # full Kubernetes schema would flag their missing required fields.
+    "!patches/**"
+    "!*patch*.{yaml,yml}"
     "!Chart.yaml"
     "!values*.{yaml,yml}"
     "!*compose*.{yaml,yml}"
