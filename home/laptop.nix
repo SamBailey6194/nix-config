@@ -38,18 +38,23 @@
   # the background, OSC 111 restores kitty's theme colour once ssh exits,
   # including after a dropped connection. Any ssh with `devtower` among its
   # arguments counts; other hosts and non-kitty terminals are untouched.
+  # Hooks into the shared ssh() wrapper (tmux on login: home/modules/shell.nix).
   programs.zsh.initContent = ''
-    ssh() {
-      local arg remote=0
-      for arg in "$@"; do [[ $arg == devtower ]] && remote=1; done
-      if (( remote )) && [[ -t 1 && $TERM == xterm-kitty ]]; then
-        printf '\e]11;#2a1b36\e\\'
-        command ssh "$@"
-        local rc=$?
-        printf '\e]111\e\\'
-        return $rc
-      fi
-      command ssh "$@"
+    _ssh_before() {
+      local arg
+      _ssh_tinted=0
+      [[ -t 1 && $TERM == xterm-kitty ]] || return 0
+      for arg in "$@"; do
+        if [[ $arg == devtower ]]; then
+          printf '\e]11;#2a1b36\e\\'
+          _ssh_tinted=1
+          return 0
+        fi
+      done
+    }
+    _ssh_after() {
+      (( _ssh_tinted )) && printf '\e]111\e\\'
+      _ssh_tinted=0
     }
   '';
 

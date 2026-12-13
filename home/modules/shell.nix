@@ -39,6 +39,54 @@
         PROMPT='%F{magenta}%B[ssh %m]%b%f '"$PROMPT"
       fi
 
+      # Interactive `ssh <host>` lands in a persistent tmux session ("main")
+      # on the far end, so a dropped Wi-Fi or tunnel never kills a long job:
+      # reconnect and you are back where you were. Works for any host with
+      # tmux (all of ours: modules/core/tmux.nix) and falls back to a plain
+      # login shell where tmux is missing or rejects $TERM. Only this zsh
+      # function changes; git, rsync, scp, sshfs and Zed call the ssh binary
+      # directly, and `ssh host cmd`, -N, -T, -W, -f, -s and friends pass
+      # through untouched. Bypass once with `command ssh host` or
+      # SSH_NO_TMUX=1. Detach with Ctrl-b d.
+      _ssh_tmux_cmd='if command -v tmux >/dev/null 2>&1; then tmux new-session -A -s main || TERM=xterm-256color tmux new-session -A -s main || exec "$SHELL" -l; else exec "$SHELL" -l; fi'
+
+      # True for a plain login, `ssh [options] host`: no remote command and
+      # no option that never wants a shell.
+      _ssh_wants_shell() {
+        local arg rest c
+        while (( $# )); do
+          arg=$1; shift
+          case $arg in
+            --) (( $# == 1 )); return ;;
+            -?*)
+              rest=$arg[2,-1]
+              while [[ -n $rest ]]; do
+                c=$rest[1]; rest=$rest[2,-1]
+                case $c in
+                  [NTWOQGVfs]) return 1 ;;
+                  # Options taking a value: attached (-p22) or the next word
+                  [BbcDEeFIiJLlmoPpRSw]) [[ -z $rest ]] && (( $# )) && shift; break ;;
+                esac
+              done ;;
+            *) (( $# == 0 )); return ;;
+          esac
+        done
+        return 1
+      }
+
+      # Hosts can hook in with _ssh_before/_ssh_after (home/laptop.nix tints
+      # kitty for devtower); both get the final ssh arguments.
+      ssh() {
+        if [[ -t 0 && -t 1 && -z $SSH_NO_TMUX ]] && _ssh_wants_shell "$@"; then
+          set -- -t "$@" "$_ssh_tmux_cmd"
+        fi
+        (( $+functions[_ssh_before] )) && _ssh_before "$@"
+        command ssh "$@"
+        local rc=$?
+        (( $+functions[_ssh_after] )) && _ssh_after "$@"
+        return $rc
+      }
+
       # Cyan input text color
       autoload -U colors && colors
       precmd () { print -Pn "\e[93m" }

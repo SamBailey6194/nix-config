@@ -3,6 +3,7 @@
 {
   imports = [
     ./resource-control.nix
+    ./tmux.nix
     ../software/media-jobs.nix
   ];
 
