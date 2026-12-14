@@ -32,6 +32,12 @@
       # Init settings
       init = {
         defaultBranch = "main";
+        # Repos with no remote yet use SHA-256. Repos with a remote follow it:
+        # `git clone` keeps the remote's format, and `git init-remote <url>`
+        # (below) probes the remote and initialises with its format. Use that
+        # instead of `git init` + `git remote add`: a SHA-256 repo can't push
+        # to a SHA-1 remote such as GitHub.
+        defaultObjectFormat = "sha256";
       };
 
       # Commit settings
@@ -131,6 +137,17 @@
       };
     };
   };
+
+  # `git init-remote <url> [dir]`: init with the remote's object format
+  # (sha1/sha256) and add it as origin. Git runs git-<name> from PATH as a
+  # subcommand.
+  home.packages = [
+    (pkgs.writeShellApplication {
+      name = "git-init-remote";
+      runtimeInputs = [ pkgs.git pkgs.coreutils pkgs.gnugrep ];
+      text = builtins.readFile ../../scripts/git-init-remote.sh;
+    })
+  ];
 
   # Account-specific configurations
   # These files will be symlinked by Home Manager
