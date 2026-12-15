@@ -23,8 +23,20 @@
 hl.monitor({
     output   = "eDP-1",
     mode     = "preferred",
-    position = "auto",
+    position = "0x0",
     scale    = 1.25,
+})
+
+-- Hot-desk monitor: ASUS VA249HG over HDMI, to the right of the laptop screen.
+-- Matched by description without the serial, so any desk's VA249HG fits,
+-- whichever connector it lands on. Its preferred mode is only 60 Hz, hence the
+-- explicit 120. Any other monitor falls back to the catch-all in
+-- 20-monitors.lua.
+hl.monitor({
+    output   = "desc:ASUSTek COMPUTER INC VA249HG",
+    mode     = "1920x1080@120",
+    position = "auto-right",
+    scale    = 1,
 })
 
 -- AMD GPU optimisations

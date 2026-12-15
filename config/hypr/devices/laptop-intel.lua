@@ -6,12 +6,24 @@
 -- here overrides the shared defaults.
 
 -- Monitor configuration
--- Single laptop display, optimise for battery life
+-- Built-in laptop display, optimise for battery life
 -- Detected: 1920x1080@60.02400 at 0x0
 hl.monitor({
     output   = "eDP-1",
     mode     = "1920x1080@60",
     position = "0x0",
+    scale    = 1,
+})
+
+-- Hot-desk monitor: ASUS VA249HG over HDMI, to the right of the laptop screen.
+-- Matched by description without the serial, so any desk's VA249HG fits,
+-- whichever connector it lands on. Its preferred mode is only 60 Hz, hence the
+-- explicit 120. Any other monitor falls back to the catch-all in
+-- 20-monitors.lua.
+hl.monitor({
+    output   = "desc:ASUSTek COMPUTER INC VA249HG",
+    mode     = "1920x1080@120",
+    position = "auto-right",
     scale    = 1,
 })
 
@@ -34,8 +46,9 @@ hl.config({
 })
 
 -- Workspaces: the shared 50-workspace map (00-vars.lua), keys and overflow
--- (60-keybinds.lua, 70-windowrules.lua) apply here unchanged. One screen, so
--- no monitor placement; apps this laptop does not install just never match.
+-- (60-keybinds.lua, 70-windowrules.lua) apply here unchanged. No monitor
+-- placement, as the hot-desk monitor comes and goes; apps this laptop does not
+-- install just never match.
 
 -- Laptop-specific window rules
 -- Make certain apps float on laptop (smaller screen)

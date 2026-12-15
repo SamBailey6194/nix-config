@@ -6,7 +6,7 @@ shares one map of fifty keyed workspaces (1–43 assigned, spares on 44–50) an
 overflow workspaces from 51 up, defined in `config/hypr/00-vars.lua` and
 registered by `config/hypr/70-windowrules.lua`. Only the monitor placement
 below is devtower-intel's own (`config/hypr/devices/devtower-intel.lua`);
-laptop-intel has one screen and uses the map as it is.
+laptop-intel pins no workspaces to a monitor and uses the map as it is.
 
 | Physical display | EDID model | Current Ubuntu connector | DRM connector | NixOS mode / scale | Workspaces |
 | --- | --- | --- | --- | --- | --- |
