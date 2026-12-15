@@ -39,6 +39,13 @@ hl.monitor({
     scale    = 1,
 })
 
+-- SUPER + comma sends the focused workspace, windows and all, to the other
+-- monitor and follows it there; again brings it back. Same key as
+-- devtower-intel. "+1" is the next monitor and wraps round, so with only the
+-- laptop screen it does nothing. Unplugging returns everything to eDP-1.
+hl.bind(require("00-vars").mod .. " + comma", hl.dsp.workspace.move({ monitor = "+1" }),
+    { description = "Move the focused workspace to the other monitor" })
+
 -- AMD GPU optimisations
 hl.env("WLR_DRM_NO_ATOMIC", "1") -- Helps with some AMD GPU issues
 

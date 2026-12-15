@@ -150,6 +150,7 @@ Equivalents in a terminal: `just lock`, `just sleep`, `just logout`.
 | `SUPER + .`, then `1-9, 0` (+ `SHIFT` / `CTRL` / `ALT` / `CTRL + SHIFT`) | Move window to that workspace (same banks) |
 | `SUPER + .`, then `Esc`  | Cancel the move               |
 | Numpad `1-9, 0`          | Same as the top-row numbers in every bind above, NumLock on or off |
+| `SUPER + ,`              | Move this workspace to the other monitor (again: back) |
 | `SUPER + S`              | Toggle scratchpad             |
 | `SUPER + SHIFT + S`      | Move to scratchpad            |
 | `SUPER + Scroll`         | Cycle workspaces              |

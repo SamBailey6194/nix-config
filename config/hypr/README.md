@@ -297,9 +297,9 @@ All shared settings live in the numbered files:
 ### Device-Specific Overrides
 
 Each device file may override anything, and is loaded last:
-- **laptop-intel.lua**: eDP-1 plus the hot-desk ASUS VA249HG, battery-tuned blur, workspace-1 dashboard, dual keyboard layouts
+- **laptop-intel.lua**: eDP-1 plus the hot-desk ASUS VA249HG (`SUPER + comma` moves the focused workspace to the other monitor), battery-tuned blur, workspace-1 dashboard, dual keyboard layouts
 - **devtower-intel.lua**: three monitors, which monitor each workspace of the shared map opens on, `SUPER + SHIFT + C` for khal and `SUPER + comma` to move the focused workspace between the centre and left monitors (see [devtower-intel](#devtower-intel)); its ws1 dashboard and ws2 terminal grid are `devtower-intel-dashboard.lua`
-- **framework.lua**: high-DPI scaling, the hot-desk ASUS VA249HG, AMD GPU tuning, creative workflow
+- **framework.lua**: high-DPI scaling, the hot-desk ASUS VA249HG with the same `SUPER + comma`, AMD GPU tuning, creative workflow
 - **devtower.lua**: multi-monitor, desktop performance, Go XLR
 
 No device file assigns workspaces of its own any more: the map in `00-vars.lua`,
