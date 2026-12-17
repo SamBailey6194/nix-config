@@ -1,5 +1,11 @@
 { config, pkgs, lib, ... }:
 
+let
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
+
+  # Android Studio's default SDK location on each system
+  androidSdk = if isLinux then "$HOME/Android/Sdk" else "$HOME/Library/Android/sdk";
+in
 {
   # Zsh shell configuration with Oh My Zsh
   # Integrated from existing .zshrc
@@ -24,7 +30,7 @@
 
     # PATH additions (sourced via .zshenv, works for all shell types)
     envExtra = ''
-      export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/Android/Sdk/emulator:$HOME/Android/Sdk/platform-tools:$PATH"
+      export PATH="$HOME/.local/bin:$HOME/.cargo/bin:${androidSdk}/emulator:${androidSdk}/platform-tools:$PATH"
     '';
 
     # Custom prompt (overrides robbyrussell theme)
@@ -117,12 +123,14 @@
 
     # Shell aliases
     shellAliases = {
+      # Zed editor (nixpkgs installs as 'zeditor' to avoid name conflict)
+      zed = "zeditor";
+    }
+    # The Mac (home/work-mac.nix) has no Claude Code setup or data drive
+    // lib.optionalAttrs isLinux {
       # Claude Code with custom TMPDIR
       claude = "TMPDIR=${config.home.homeDirectory}/.claude/tmp claude";
       code = "TMPDIR=${config.home.homeDirectory}/.claude/tmp code";
-
-      # Zed editor (nixpkgs installs as 'zeditor' to avoid name conflict)
-      zed = "zeditor";
 
       # Claude Code Monitor — start the local monitor server in a clean terminal
       ccm = "cd ${config.home.homeDirectory}/Repos/claude-code-monitor && clear && npm start";
@@ -130,21 +138,15 @@
 
     # Session variables
     sessionVariables = {
-      # Browser (Zen is the default browser on this system)
-      BROWSER = "zen-beta";
-
       # UV package manager - use copy mode for cross-filesystem installs
       UV_LINK_MODE = "copy";
-
-      # Syntek - root directory for large local data
-      SYNTEK_DATA_ROOT = "/mnt/data";
 
       # Justfile - accessible from any directory
       JUST_JUSTFILE = "$HOME/Repos/personal/nix-config/justfile";
       JUST_WORKING_DIRECTORY = "$HOME/Repos/personal/nix-config";
 
       # Android SDK (if you use React Native or Android development)
-      ANDROID_HOME = "$HOME/Android/Sdk";
+      ANDROID_HOME = androidSdk;
 
       # Claude Code - context window size for the context-threshold handoff hook
       CLAUDE_CONTEXT_WINDOW = "1000000";
@@ -154,6 +156,13 @@
       # Note: In Phase 2, this should be moved to secrets management
       # For now, set it manually or via environment.d
       # CLAUDE_CODE_OAUTH_TOKEN will be set via systemd user environment
+    }
+    // lib.optionalAttrs isLinux {
+      # Browser (Zen is the default browser; macOS has its own setting)
+      BROWSER = "zen-beta";
+
+      # Syntek - root directory for large local data
+      SYNTEK_DATA_ROOT = "/mnt/data";
     };
   };
 

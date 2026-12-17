@@ -228,6 +228,14 @@ rebuild-host HOST *ARGS:
     done
     sudo nixos-rebuild "$action" --flake .#{{HOST}}
 
+# Rebuild the work Mac (run on the Mac; docs/MACOS.md)
+rebuild-mac:
+    sudo darwin-rebuild switch --flake .#work-mac
+
+# Check the work Mac configuration evaluates (works from Linux, builds nothing)
+check-mac:
+    nix eval --raw .#darwinConfigurations.work-mac.system.drvPath
+
 # Deploy a client server from the client servers' Nix store on @clients
 # (/srv/clients/nix-root, never the system /nix), as
 # docs/BACKUP-AND-DATA-ENCRYPTION.md#client-servers-nix-store-clients describes.

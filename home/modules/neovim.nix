@@ -10,6 +10,16 @@ let
   django-language-server = pkgs.callPackage ../../pkgs/django-language-server.nix { };
   quadlet-lsp = pkgs.callPackage ../../pkgs/quadlet-lsp.nix { };
 
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
+
+  # Servers packaged here for Linux only (pkgs/*.nix), left out on the Mac.
+  linuxOnly = lib.optionalString isLinux;
+
+  # On macOS, Swift comes from Xcode, so its language server must too.
+  sourcekitCmd =
+    if isLinux then "'${pkgs.sourcekit-lsp}/bin/sourcekit-lsp'"
+    else "'/usr/bin/xcrun', 'sourcekit-lsp'";
+
   # Kubernetes manifest globs for yaml-language-server. Keep identical to
   # k8sSchemaGlobs in home/modules/editor.nix so Zed validates the same files.
   # SchemaStore matches no plain manifest, so they are mapped by directory.
@@ -301,8 +311,9 @@ in
       # File finder dependencies
       ripgrep
       fd
-
-      # Clipboard support
+    ]
+    ++ lib.optionals isLinux [
+      # Clipboard support (macOS has pbcopy/pbpaste)
       wl-clipboard
       xclip
     ];
@@ -520,9 +531,10 @@ in
       -- pytest fixtures: go-to-definition, completion, references, rename and
       -- unused-fixture diagnostics, across conftest.py and installed plugins
       -- (it reads the project's .venv site-packages itself; no Python needed).
-      lsp('pytest_language_server', {
-        cmd = { '${pytest-language-server}/bin/pytest-language-server' },
-      })
+      ${linuxOnly ''
+        lsp('pytest_language_server', {
+          cmd = { '${pytest-language-server}/bin/pytest-language-server' },
+        })''}
 
       -- Django templates: {% %} tags, template/static/url names, context vars.
       -- Upstream also claims plain 'html'; restricted to htmldjango so a non-Django
@@ -543,13 +555,14 @@ in
       -- completion is dropped because djlsp's is a superset (it also knows
       -- {% url %} names, {% static %} paths and context variables), and two
       -- sources would list every tag twice.
-      lsp('djls', {
-        cmd = { '${django-language-server}/bin/djls', 'serve' },
-        filetypes = { 'htmldjango' },
-        on_init = function(client)
-          client.server_capabilities.completionProvider = nil
-        end,
-      })
+      ${linuxOnly ''
+        lsp('djls', {
+          cmd = { '${django-language-server}/bin/djls', 'serve' },
+          filetypes = { 'htmldjango' },
+          on_init = function(client)
+            client.server_capabilities.completionProvider = nil
+          end,
+        })''}
 
       -- ── TypeScript / JavaScript / React / React Native ───────────────
       lsp('ts_ls', { cmd = { '${pkgs.typescript-language-server}/bin/typescript-language-server', '--stdio' } })
@@ -595,7 +608,8 @@ in
           }
         }
       })
-      lsp('laravel_ls', { cmd = { '${laravel-ls}/bin/laravel-ls' } })
+      ${linuxOnly ''
+        lsp('laravel_ls', { cmd = { '${laravel-ls}/bin/laravel-ls' } })''}
 
       -- ── HTML / CSS / JSON / YAML / Tailwind / Emmet ──────────────────
       lsp('html', {
@@ -657,16 +671,17 @@ in
       -- predates the upstream fix for answering requests it has no data for with
       -- a null result *and* a null error, which Neovim rightly rejected as a
       -- malformed message on every buffer close.
-      lsp('htmx', {
-        cmd = { '${htmx-lsp}/bin/htmx-lsp' },
-        filetypes = { 'html', 'htmldjango', 'blade', 'php', 'twig', 'eruby' },
-      })
+      ${linuxOnly ''
+        lsp('htmx', {
+          cmd = { '${htmx-lsp}/bin/htmx-lsp' },
+          filetypes = { 'html', 'htmldjango', 'blade', 'php', 'twig', 'eruby' },
+        })''}
 
       -- ── Slint ────────────────────────────────────────────────────────
       lsp('slint_lsp', { cmd = { '${pkgs.slint-lsp}/bin/slint-lsp' } })
 
       -- ── Swift ────────────────────────────────────────────────────────
-      lsp('sourcekit', { cmd = { '${pkgs.sourcekit-lsp}/bin/sourcekit-lsp' } })
+      lsp('sourcekit', { cmd = { ${sourcekitCmd} } })
 
       -- ── Kotlin ───────────────────────────────────────────────────────
       lsp('kotlin_language_server', { cmd = { '${pkgs.kotlin-language-server}/bin/kotlin-language-server' } })
@@ -734,15 +749,17 @@ in
       lsp('nginx_language_server', {
         cmd = { '${pkgs.nginx-language-server}/bin/nginx-language-server' },
       })
-      lsp('systemd_lsp', { cmd = { '${pkgs.systemd-lsp}/bin/systemd-lsp' } })
+      ${linuxOnly ''
+        lsp('systemd_lsp', { cmd = { '${pkgs.systemd-lsp}/bin/systemd-lsp' } })''}
       -- Podman Quadlet units (ft 'quadlet', set below). nvim-lspconfig has no
       -- config, so this mirrors upstream quadlet-lsp.nvim's. No arguments:
       -- any argument switches the binary into CLI mode.
-      lsp('quadlet', {
-        cmd = { '${quadlet-lsp}/bin/quadlet-lsp' },
-        filetypes = { 'quadlet' },
-        root_markers = { '.quadletrc.json', '.git' },
-      })
+      ${linuxOnly ''
+        lsp('quadlet', {
+          cmd = { '${quadlet-lsp}/bin/quadlet-lsp' },
+          filetypes = { 'quadlet' },
+          root_markers = { '.quadletrc.json', '.git' },
+        })''}
 
       -- Docker, GraphQL and Prisma — the servers Zed's dockerfile,
       -- docker-compose, graphql and prisma extensions bring. The compose server

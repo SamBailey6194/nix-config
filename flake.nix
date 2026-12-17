@@ -11,6 +11,12 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # macOS system configuration (work-mac)
+    nix-darwin = {
+      url = "github:nix-darwin/nix-darwin/master";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # Secrets Management
     agenix = {
       url = "github:ryantm/agenix";
@@ -124,6 +130,9 @@
       type = "app";
       program = "${agenix.packages.${system}.default}/bin/agenix";
     };
+
+    # First rebuild on a new Mac, at the pinned nix-darwin (docs/MACOS.md)
+    packages.aarch64-darwin.darwin-rebuild = inputs.nix-darwin.packages.aarch64-darwin.darwin-rebuild;
 
     # Rust CLI tool packages (nix build .#<name>)
     packages.${system} = rustTools // {
@@ -439,6 +448,12 @@
         home = "devtower";
         extraModules = [ agenix.nixosModules.default ./hosts/devtower-intel/full.nix ];
       };
+    };
+
+    # macOS (employer-issued MacBook, Apple silicon): docs/MACOS.md
+    darwinConfigurations.work-mac = inputs.nix-darwin.lib.darwinSystem {
+      specialArgs = { inherit inputs; };
+      modules = [ ./hosts/work-mac ];
     };
 
     # Development Shell (for secret management and Rust development)

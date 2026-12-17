@@ -14,6 +14,12 @@ let
   # byte-identical servers and a fresh machine needs no network to get LSP.
   bin = path: args: { binary = { inherit path; arguments = args; }; };
 
+  inherit (pkgs.stdenv.hostPlatform) isLinux;
+
+  # Attribute name for servers packaged here for Linux only (pkgs/*.nix). A null
+  # name drops the attribute, so on the Mac Zed falls back to its own lookup.
+  linuxOnly = name: if isLinux then name else null;
+
   # Kubernetes manifest globs for yaml-language-server. Keep identical to
   # k8sSchemaGlobs in home/modules/neovim.nix (see the comment there).
   k8sSchemaGlobs = [
@@ -582,15 +588,15 @@ in
 
         # Django templates (djlsp) — the Python side is pyright + ruff above.
         django-template-lsp = bin "${django-template-lsp}/bin/djlsp" [ ];
-        django-language-server = bin "${django-language-server}/bin/djls" [ "serve" ];
+        ${linuxOnly "django-language-server"} = bin "${django-language-server}/bin/djls" [ "serve" ];
 
         # pytest fixtures. No arguments: stdio is its default.
-        pytest-language-server =
+        ${linuxOnly "pytest-language-server"} =
           bin "${pytest-language-server}/bin/pytest-language-server" [ ];
 
         # Podman Quadlet. Must stay argument-free: any argument is a CLI
         # subcommand, not an LSP flag.
-        quadlet-lsp = bin "${quadlet-lsp}/bin/quadlet-lsp" [ ];
+        ${linuxOnly "quadlet-lsp"} = bin "${quadlet-lsp}/bin/quadlet-lsp" [ ];
 
         # PHP / Laravel / Livewire / Blade
         intelephense = (bin "${pkgs.intelephense}/bin/intelephense" [ "--stdio" ]) // {
@@ -601,7 +607,7 @@ in
             };
           };
         };
-        laravel = bin "${laravel-ls}/bin/laravel-ls" [ ];
+        ${linuxOnly "laravel"} = bin "${laravel-ls}/bin/laravel-ls" [ ];
 
         # TeX
         texlab = (bin "${pkgs.texlab}/bin/texlab" [ ]) // {
@@ -621,7 +627,10 @@ in
         slint = bin "${pkgs.slint-lsp}/bin/slint-lsp" [ ];
 
         # Swift — sourcekit-lsp speaks stdio with no subcommand.
-        sourcekit-lsp = bin "${pkgs.sourcekit-lsp}/bin/sourcekit-lsp" [ ];
+        # On macOS it comes with Xcode, like the Swift toolchain itself.
+        sourcekit-lsp =
+          if isLinux then bin "${pkgs.sourcekit-lsp}/bin/sourcekit-lsp" [ ]
+          else bin "/usr/bin/xcrun" [ "sourcekit-lsp" ];
 
         # Kotlin — the server binary is `kotlin-language-server`, not `kotlin-ls`.
         kotlin-language-server =
@@ -890,7 +899,8 @@ in
       };
 
       # Remote development on devtower-intel over the wg-devtower tunnel
-      # (laptop-intel only; modules/network/wireguard-devtower.nix). The UI
+      # (laptop-intel, modules/network/wireguard-devtower.nix) or work-mac's
+      # WireGuard app (hosts/work-mac). The UI
       # runs here; files, git, terminals and language servers run on the
       # desktop. Zed connects through the `devtower` ssh alias, so the
       # passphrase prompt appears in Zed and the dev-server port forwards
@@ -901,7 +911,7 @@ in
       # here; pinned ones go in `projects`. ~/Repos is the desktop's whole
       # repository tree, for browsing; opening a single repository instead
       # keeps language servers and file watching to that project.
-      ssh_connections = lib.optionals (osConfig.networking.wireguard-devtower.enable or false) [
+      ssh_connections = lib.optionals (!isLinux || (osConfig.networking.wireguard-devtower.enable or false)) [
         {
           host = "devtower";
           nickname = "devtower-intel";
@@ -963,7 +973,7 @@ in
           "ctrl-shift-v" = "terminal::Paste";
           "ctrl-shift-n" = "workspace::NewTerminal";
           "ctrl-shift-w" = "pane::CloseActiveItem";
-          # Multi-line zsh commands, same as kitty (home/stages/desktop.nix):
+          # Multi-line zsh commands, same as kitty (home/modules/kitty.nix):
           # shift-enter is Alt+Enter (zsh newline); ctrl-shift-enter types
           # `\` then Ctrl+V Ctrl+J. Nix has no \u escape, hence fromJSON.
           "shift-enter" = [ "terminal::SendText" ((builtins.fromJSON ''"\u001b"'') + "\r") ];

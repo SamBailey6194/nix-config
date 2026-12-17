@@ -22,6 +22,7 @@ in
     ./hardware-configuration.nix
     ./connectivity.nix
     ./photo-sync.nix # wg-home + twice-weekly Syncthing phone backup (docs/PHONE-PHOTO-SYNC.md)
+    ./mac-tunnel.nix # wg-mac: work-mac SSH tunnel, off until its key is set (docs/MACOS.md)
     ./laptop-tunnel.nix # wg-laptop: laptop-intel SSH/Syncthing tunnel (docs/LAPTOP-TUNNEL.md)
     ./disk-prevention.nix
     ../../modules/hardware/intel-nvidia-desktop.nix

@@ -1,0 +1,65 @@
+{ lib, pkgs, ... }:
+
+# Home Manager for the work Mac (hosts/work-mac): the shared shell, terminal,
+# Git and editor setup. It does not use home/stages, which are Hyprland-based.
+{
+  imports = [
+    ./modules/shell.nix   # Zsh + Oh My Zsh
+    ./modules/kitty.nix   # Terminal
+    ./modules/git.nix     # Git multi-account configuration
+    ./modules/editor.nix  # Zed
+    ./modules/neovim.nix
+    ../modules/core/tmux.nix # same option names in NixOS and Home Manager
+  ];
+
+  home.stateVersion = "26.11";
+  xdg.enable = true;
+
+  programs.direnv = {
+    enable = true;
+    nix-direnv.enable = true;
+    config.global.hide_env_diff = true;
+  };
+
+  # Swift, Git's macOS headers and the iOS simulators come from Xcode.
+  home.packages = with pkgs; [
+    # CLI
+    gh
+    just
+    ripgrep
+    fd
+    bat
+    eza
+    fzf
+    jq
+
+    # JavaScript / TypeScript
+    nodejs_26
+    fnm
+    pnpm
+
+    # Python
+    python314
+    uv
+
+    # Rust. rustup ships a rust-analyzer proxy too; the real one wins.
+    rustup
+    (lib.hiPrio rust-analyzer)
+    cargo-nextest # Neovim runs Rust tests with it
+
+    # Linters and formatters the editors call by name
+    ruff
+    prettier
+    shellcheck
+    shfmt
+  ];
+
+  # On macOS kitty otherwise keeps running after its last window closes, and
+  # AeroSpace's terminal key starts a new instance each time.
+  programs.kitty.settings.macos_quit_when_last_window_closed = true;
+
+  home.sessionVariables = {
+    EDITOR = "zeditor --wait";
+    VISUAL = "zeditor --wait";
+  };
+}

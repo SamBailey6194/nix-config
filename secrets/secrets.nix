@@ -163,6 +163,10 @@ in
   "wireguard-home-devtower-intel-phone-psk.age".publicKeys = devtowerIntelKeys;
   "wireguard-laptop-devtower-intel-private.age".publicKeys = devtowerIntelKeys;
   "wireguard-laptop-devtower-intel-psk.age".publicKeys = devtowerIntelKeys;
+  # work-mac's tunnel (wg-mac, UDP 51823, hosts/devtower-intel/mac-tunnel.nix).
+  # The Mac has no agenix: its own key and the PSK live in the WireGuard app.
+  "wireguard-mac-devtower-intel-private.age".publicKeys = devtowerIntelKeys;
+  "wireguard-mac-devtower-intel-psk.age".publicKeys = devtowerIntelKeys;
   "wireguard-devtower-laptop-intel-private.age".publicKeys = laptopIntelKeys;
   "wireguard-devtower-laptop-intel-psk.age".publicKeys = laptopIntelKeys;
   "wireguard-devtower-endpoint-laptop-intel.age".publicKeys = laptopIntelKeys;
