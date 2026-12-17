@@ -6,8 +6,6 @@
 let
   # Must match the macOS account's short name (`whoami` on the Mac).
   username = "sam-mac";
-
-  githubSsh = import ../../modules/core/github-ssh.nix { inherit lib; device = "work-mac"; };
 in
 {
   imports = [
@@ -53,6 +51,7 @@ in
       "microsoft-office" # Outlook, Word, Excel, PowerPoint, OneNote
       "onedrive"         # not part of the microsoft-office cask
       "microsoft-teams"
+      "replit"
       # Browsers (Safari comes with macOS)
       "zen"
       "brave-browser"
@@ -72,11 +71,14 @@ in
     ubuntu-classic            # Zed (Ubuntu Mono)
   ];
 
-  # Per-account GitHub aliases, as on the NixOS machines, and `ssh devtower`
+  # GitHub with the Premier account's key, and `ssh devtower`
   # over the WireGuard app's tunnel (hosts/devtower-intel/mac-tunnel.nix)
   programs.ssh = {
     extraConfig = ''
-      ${githubSsh.config}
+      Host github.com
+        IdentityFile ~/.ssh/github-work-mac-premier
+        IdentitiesOnly yes
+
       Host devtower
         HostName 10.202.0.1
         User sam-desktop
@@ -89,7 +91,7 @@ in
         AddKeysToAgent yes
         ServerAliveInterval 60
     '';
-    knownHosts = githubSsh.knownHosts // {
+    knownHosts = import ../../modules/core/github-known-hosts.nix { inherit lib; } // {
       # devtower-intel's host key (secrets/secrets.nix)
       devtower = {
         hostNames = [ "devtower" "10.202.0.1" ];

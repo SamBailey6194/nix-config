@@ -2,21 +2,22 @@
 
 Configuration for an employer-issued Apple silicon MacBook, using
 [nix-darwin](https://github.com/nix-darwin/nix-darwin) and Home Manager.
-Bare minimum: development, browsers and Microsoft 365.
+Bare minimum: development, browsers, Microsoft 365 and Replit. The only GitHub
+account on it is Premier.
 
 | Part | Where | What |
 |------|-------|------|
-| System, apps | `hosts/work-mac/default.nix` | Microsoft 365, Teams, Xcode, WireGuard, browsers, fonts, SSH aliases, Touch ID for sudo, macOS settings |
+| System, apps | `hosts/work-mac/default.nix` | Microsoft 365, Teams, Replit, Xcode, WireGuard, browsers, fonts, SSH, Touch ID for sudo, macOS settings |
 | Tiling | `hosts/work-mac/aerospace.nix` | AeroSpace keys, gaps and which app opens on which workspace |
-| User | `home/work-mac.nix` | zsh, kitty, tmux, Git accounts, Zed, Neovim, direnv, Node, Python, Rust |
+| User | `home/work-mac.nix` | zsh, kitty, tmux, Git (Premier account), Zed, Neovim, direnv, Node, Python, Rust |
 
 The shell, kitty, tmux, Git, Zed and Neovim modules are the ones the NixOS
 machines use, so a change there reaches the Mac too.
 
 ## Before you start
 
-- Ask IT whether you may install Nix and Homebrew, use your own browsers, and
-  keep personal Git accounts on the machine. You need an administrator account.
+- Ask IT whether you may install Nix and Homebrew, and use your own
+  browsers. You need an administrator account.
 - Delete from `homebrew.casks` anything IT already installs (often Office and
   Teams).
 - Set `username` in `hosts/work-mac/default.nix` to the output of `whoami` on
@@ -69,18 +70,17 @@ machines use, so a change there reaches the Mac too.
    rustup default stable
    ```
 
-6. Create a key for each GitHub account you need here, and add the `.pub` file
-   to that account. Names are `github-work-mac-<account>`, where the account is
-   `personal`, `syntek`, `missionalgen` or `premier`.
+6. Create the GitHub key and add the `.pub` file to the Premier account. The
+   test should greet `Sam-Premier`.
 
    ```bash
    ssh-keygen -t ed25519 -f ~/.ssh/github-work-mac-premier
-   ssh -T git@github-premier
+   ssh -T git@github.com
    ```
 
    Then allow AeroSpace under System Settings > Privacy & Security >
-   Accessibility (it may ask again after an update), sign in to Microsoft 365, and choose the default browser in System
-   Settings.
+   Accessibility (it may ask again after an update), sign in to Microsoft 365 and
+   Replit, and choose the default browser in System Settings.
 
 ## `ssh devtower`
 
@@ -151,6 +151,13 @@ could use an open session. Ask IT first, as many employers forbid it.
 **When you return the Mac**, set both keys in `mac-tunnel.nix` back to `null`,
 rebuild the PC and remove the router forward.
 
+## Git
+
+Every repo uses the Premier name, email and key, wherever it is cloned, so
+GitHub's normal `git@github.com:` URLs work. This config repo is public and can
+be pulled without an account. Commit and push changes to it from another
+machine, because a commit made here would carry the Premier identity.
+
 ## Daily use
 
 ```bash
@@ -158,8 +165,8 @@ just rebuild-mac   # apply changes (on the Mac)
 just check-mac     # check it still evaluates (also works on NixOS)
 ```
 
-Office, Teams and the browsers update themselves; Xcode updates through the
-App Store.
+Office, Teams, Replit and the browsers update themselves; Xcode updates
+through the App Store.
 
 ## Tiling with AeroSpace
 

@@ -13,8 +13,53 @@ let
   # Get the current hostname to determine which keys to use
   hostname = config.networking.hostName;
 
-  # Accounts, aliases and host keys, shared with the Mac
-  githubSsh = import ./github-ssh.nix { inherit lib; device = hostname; };
+  # GitHub account configurations
+  githubAccounts = [
+    {
+      name = "personal";
+      host = "github-personal";
+      user = "git";
+      hostname = "github.com";
+      identityFile = "~/.ssh/github-${hostname}-personal";
+    }
+    {
+      name = "syntek";
+      host = "github-syntek";
+      user = "git";
+      hostname = "github.com";
+      identityFile = "~/.ssh/github-${hostname}-syntek";
+    }
+    {
+      name = "missionalgen";
+      host = "github-missionalgen";
+      # Older clones (made on Ubuntu) still use git@github-mg: remotes.
+      aliases = [ "github-mg" ];
+      user = "git";
+      hostname = "github.com";
+      identityFile = "~/.ssh/github-${hostname}-missionalgen";
+    }
+    {
+      name = "premier";
+      host = "github-premier";
+      user = "git";
+      hostname = "github.com";
+      identityFile = "~/.ssh/github-${hostname}-premier";
+    }
+  ];
+
+  # Generate SSH config entry for a GitHub account
+  generateGitHubConfig = account: ''
+    # GitHub ${account.name} account
+    Host ${lib.concatStringsSep " " ([ account.host ] ++ account.aliases or [ ])}
+      HostName ${account.hostname}
+      User ${account.user}
+      IdentityFile ${account.identityFile}
+      IdentitiesOnly yes
+      AddKeysToAgent yes
+  '';
+
+  # Generate SSH config for all GitHub accounts
+  githubSSHConfig = lib.concatMapStringsSep "\n" generateGitHubConfig githubAccounts;
 
 in
 {
@@ -37,7 +82,7 @@ in
       # Device: ${hostname}
       # ============================================================================
 
-      ${githubSsh.config}
+      ${githubSSHConfig}
 
       # ============================================================================
       # Server Configurations (Add per-device server keys here)
@@ -66,5 +111,5 @@ in
     '')
   ];
 
-  programs.ssh.knownHosts = githubSsh.knownHosts;
+  programs.ssh.knownHosts = import ./github-known-hosts.nix { inherit lib; };
 }

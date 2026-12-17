@@ -6,7 +6,7 @@
   imports = [
     ./modules/shell.nix   # Zsh + Oh My Zsh
     ./modules/kitty.nix   # Terminal
-    ./modules/git.nix     # Git multi-account configuration
+    ./modules/git.nix     # Git settings
     ./modules/editor.nix  # Zed
     ./modules/neovim.nix
     ../modules/core/tmux.nix # same option names in NixOS and Home Manager
@@ -14,6 +14,12 @@
 
   home.stateVersion = "26.11";
   xdg.enable = true;
+
+  # Premier is the only GitHub account used here, so it applies to every repo
+  programs.git.settings.user = {
+    name = "Sam-Premier";
+    email = "sam.bailey@premier.org.uk";
+  };
 
   programs.direnv = {
     enable = true;

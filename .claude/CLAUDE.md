@@ -203,7 +203,7 @@ Directory-based conditional includes auto-switch GitHub accounts:
 | `~/Repos/missional-gen/` | sam-missional-gen | github-missionalgen |
 | `~/Repos/premier/` | Sam-Premier | github-premier |
 
-Verify with: `git config user.email` in each directory.
+Verify with: `git config user.email` in each directory. `work-mac` is the exception: Premier only, for every repo.
 
 ## Stack Support
 
@@ -221,7 +221,7 @@ Verify with: `git config user.email` in each directory.
 | `laptop-intel` | sam-laptop | Intel laptop | i5-10210U | Intel UHD | 32GB | Affinity Apps | ✅ Ready for install |
 | `framework` | sam-framework | Framework AMD | AMD Ryzen | AMD Radeon | 64GB | Affinity + DaVinci | ✅ Configured (future) |
 | `devtower` | sam-desktop | AMD desktop | AMD | AMD Radeon | 64GB | Affinity + DaVinci + Go XLR | ✅ Configured (future) |
-| `work-mac` | sam-mac (placeholder) | Employer MacBook | Apple silicon | - | TBD | Microsoft 365 + Xcode (nix-darwin, `docs/MACOS.md`) | ✅ Configured (from March 2027) |
+| `work-mac` | sam-mac (placeholder) | Employer MacBook | Apple silicon | - | TBD | Microsoft 365 + Xcode + Replit (nix-darwin, `docs/MACOS.md`) | ✅ Configured (from March 2027) |
 | `nas` | TBD | NAS server | TBD | TBD | TBD | - | Future - Phase 12 |
 | `cloud-staging` | TBD | Hetzner VM | TBD | TBD | TBD | Server stack | Future - Phase 8 |
 | `router` | TBD | DIY router | TBD | TBD | TBD | Wireguard, firewall | Future - Phase 12 |

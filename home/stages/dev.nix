@@ -12,7 +12,8 @@ in
 
   imports = [
     ./desktop.nix
-    ../modules/git.nix       # Git multi-account configuration
+    ../modules/git.nix       # Git settings
+    ../modules/git-accounts.nix # Git identity per directory (four GitHub accounts)
     ../modules/editor.nix    # Zed editor settings
     ../modules/neovim.nix    # Neovim configuration
     ../modules/aws.nix       # ~/.aws/config from the agenix aws-config secret

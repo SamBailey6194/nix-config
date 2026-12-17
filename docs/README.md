@@ -22,7 +22,7 @@
 - [Disk prevention](DISK-PREVENTION.md) — Nix GC and generations, Docker storage, the client-store clean-up and agent skills.
 - [Secrets](SECRETS.md) — agenix recipients and the devtower-intel LUKS escrow secrets.
 - [Manual Intel installation](INSTALL-INTEL-MANUALLY.md) — commands and checkpoints for replacing Ubuntu after backup.
-- [Work Mac](MACOS.md) — nix-darwin setup for the employer MacBook: Microsoft 365, Xcode, browsers and the shared editors and shell.
+- [Work Mac](MACOS.md) — nix-darwin setup for the employer MacBook: Microsoft 365, Replit, Xcode, browsers and the shared editors and shell.
 - [Intel displays and workspaces](INTEL-MONITORS.md) — audited monitor identities, scaling and portrait dashboard.
 
 **Last Updated**: 29/01/2026
