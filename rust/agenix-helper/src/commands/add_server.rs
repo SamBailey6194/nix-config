@@ -169,14 +169,14 @@ pub fn run(repo_root: &Path, server_name: &str, devices: Option<Vec<String>>) ->
 
 /// Generate a cryptographically secure random passphrase
 ///
-/// Uses rand::thread_rng() which provides a cryptographically secure PRNG
+/// Uses rand::rng() (the thread-local generator) which provides a cryptographically secure PRNG
 /// Returns a base64-encoded passphrase with 192 bits of entropy (24 bytes)
 fn generate_random_passphrase() -> Result<String> {
     use base64::{engine::general_purpose::STANDARD, Engine};
-    use rand::RngCore;
+    use rand::Rng;
 
     // Generate 24 bytes of cryptographically secure random data (192 bits of entropy)
-    let mut rng = rand::thread_rng();
+    let mut rng = rand::rng();
     let mut bytes = [0u8; 24];
     rng.fill_bytes(&mut bytes);
 

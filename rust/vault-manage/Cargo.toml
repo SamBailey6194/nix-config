@@ -19,4 +19,4 @@ serde_json = { workspace = true }
 chrono = { workspace = true }
 which = { workspace = true }
 dirs = { workspace = true }
-whoami = "1.5"
+whoami = "2.1"

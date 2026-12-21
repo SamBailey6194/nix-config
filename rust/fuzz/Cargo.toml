@@ -48,7 +48,6 @@ doc = false
 agenix-helper = { path = "../agenix-helper" }
 wireguard-helper = { path = "../wireguard-helper" }
 malware-scanner = { path = "../malware-scanner" }
-secrets-verify = { path = "../secrets-verify" }
 
 # Fuzzing runtime
 libfuzzer-sys = "0.4"
@@ -57,4 +56,4 @@ libfuzzer-sys = "0.4"
 serde_json = "1.0"
 
 # Tokio for async malware scanner
-tokio = { version = "1.36", features = ["rt"] }
+tokio = { version = "1.55", features = ["rt"] }

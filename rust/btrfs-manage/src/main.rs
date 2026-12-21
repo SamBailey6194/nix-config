@@ -188,7 +188,7 @@ fn create_snapshot(subvolume: &Path, name: Option<&str>, readonly: bool) -> Resu
     }
 
     let mut cmd = Command::new("btrfs");
-    cmd.args(&["subvolume", "snapshot"]);
+    cmd.args(["subvolume", "snapshot"]);
 
     if readonly {
         cmd.arg("-r");
@@ -196,9 +196,7 @@ fn create_snapshot(subvolume: &Path, name: Option<&str>, readonly: bool) -> Resu
 
     cmd.arg(subvolume).arg(&snapshot_path);
 
-    let status = cmd
-        .status()
-        .context("Failed to create snapshot")?;
+    let status = cmd.status().context("Failed to create snapshot")?;
 
     if !status.success() {
         return Err(anyhow!("Snapshot creation failed"));
@@ -219,9 +217,7 @@ fn list_snapshots(dir: &Path) -> Result<()> {
     println!("{}", "=== BTRFS Snapshots ===".cyan().bold());
     println!();
 
-    let mut snapshots: Vec<_> = std::fs::read_dir(dir)?
-        .filter_map(|e| e.ok())
-        .collect();
+    let mut snapshots: Vec<_> = std::fs::read_dir(dir)?.filter_map(|e| e.ok()).collect();
 
     if snapshots.is_empty() {
         println!("{}", "No snapshots found".yellow());
@@ -264,7 +260,12 @@ fn rollback(snapshot: &Path, target: &Path) -> Result<()> {
     );
     println!("Target: {}", target.display().to_string().green());
     println!();
-    println!("{}", "WARNING: This will replace the current subvolume!".red().bold());
+    println!(
+        "{}",
+        "WARNING: This will replace the current subvolume!"
+            .red()
+            .bold()
+    );
     println!("{}", "Make sure you have a backup if needed.".red());
     println!();
 
@@ -282,9 +283,7 @@ fn rollback(snapshot: &Path, target: &Path) -> Result<()> {
     println!("{}", "Instructions for manual rollback:".cyan().bold());
     println!("1. Boot into a live system or single-user mode");
     println!("2. Mount the BTRFS filesystem");
-    println!(
-        "3. Delete or rename the current @root subvolume: btrfs subvolume delete /mnt/@root"
-    );
+    println!("3. Delete or rename the current @root subvolume: btrfs subvolume delete /mnt/@root");
     println!(
         "4. Create a new writable snapshot: btrfs subvolume snapshot {} /mnt/@root",
         snapshot.display()
@@ -302,9 +301,7 @@ fn cleanup_snapshots(dir: &Path, keep: usize, dry_run: bool) -> Result<()> {
         return Ok(());
     }
 
-    let mut snapshots: Vec<_> = std::fs::read_dir(dir)?
-        .filter_map(|e| e.ok())
-        .collect();
+    let mut snapshots: Vec<_> = std::fs::read_dir(dir)?.filter_map(|e| e.ok()).collect();
 
     if snapshots.is_empty() {
         println!("{}", "No snapshots found".yellow());
@@ -357,7 +354,7 @@ fn cleanup_snapshots(dir: &Path, keep: usize, dry_run: bool) -> Result<()> {
             println!("Deleting: {}", name_str.dimmed());
 
             let status = Command::new("btrfs")
-                .args(&["subvolume", "delete", path.to_str().unwrap()])
+                .args(["subvolume", "delete", path.to_str().unwrap()])
                 .status()
                 .context(format!("Failed to delete snapshot: {}", name_str))?;
 
@@ -400,7 +397,7 @@ fn balance(path: &Path, data_only: bool, metadata_only: bool, usage: Option<u8>)
     );
 
     let mut cmd = Command::new("btrfs");
-    cmd.args(&["balance", "start"]);
+    cmd.args(["balance", "start"]);
 
     if let Some(u) = usage {
         if data_only {
@@ -443,7 +440,7 @@ fn scrub(path: &Path, status_only: bool) -> Result<()> {
         );
 
         let status = Command::new("btrfs")
-            .args(&["scrub", "status", path.to_str().unwrap()])
+            .args(["scrub", "status", path.to_str().unwrap()])
             .status()
             .context("Failed to get scrub status")?;
 
@@ -460,7 +457,7 @@ fn scrub(path: &Path, status_only: bool) -> Result<()> {
         println!();
 
         let status = Command::new("btrfs")
-            .args(&["scrub", "start", "-B", path.to_str().unwrap()])
+            .args(["scrub", "start", "-B", path.to_str().unwrap()])
             .status()
             .context("Failed to start scrub")?;
 
@@ -480,13 +477,11 @@ fn defrag(path: &Path, recursive: bool, compress: Option<String>) -> Result<()> 
 
     println!(
         "{}",
-        format!("Defragmenting: {}", path.display())
-            .cyan()
-            .bold()
+        format!("Defragmenting: {}", path.display()).cyan().bold()
     );
 
     let mut cmd = Command::new("btrfs");
-    cmd.args(&["filesystem", "defragment"]);
+    cmd.args(["filesystem", "defragment"]);
 
     if recursive {
         cmd.arg("-r");
@@ -522,7 +517,7 @@ fn show_usage(path: &Path) -> Result<()> {
     println!();
 
     let status = Command::new("btrfs")
-        .args(&["filesystem", "usage", path.to_str().unwrap()])
+        .args(["filesystem", "usage", path.to_str().unwrap()])
         .status()
         .context("Failed to get filesystem usage")?;
 
@@ -545,7 +540,7 @@ fn list_subvolumes(path: &Path) -> Result<()> {
     println!();
 
     let status = Command::new("btrfs")
-        .args(&["subvolume", "list", path.to_str().unwrap()])
+        .args(["subvolume", "list", path.to_str().unwrap()])
         .status()
         .context("Failed to list subvolumes")?;
 
@@ -567,7 +562,7 @@ fn check_root() -> Result<()> {
 
 fn check_btrfs_filesystem(path: &Path) -> Result<()> {
     let output = Command::new("stat")
-        .args(&["-f", "-c", "%T", path.to_str().unwrap()])
+        .args(["-f", "-c", "%T", path.to_str().unwrap()])
         .output()
         .context("Failed to check filesystem type")?;
 
@@ -577,7 +572,10 @@ fn check_btrfs_filesystem(path: &Path) -> Result<()> {
 
     let fstype = String::from_utf8_lossy(&output.stdout);
     if !fstype.contains("btrfs") {
-        return Err(anyhow!("Path is not on a BTRFS filesystem: {}", path.display()));
+        return Err(anyhow!(
+            "Path is not on a BTRFS filesystem: {}",
+            path.display()
+        ));
     }
 
     Ok(())

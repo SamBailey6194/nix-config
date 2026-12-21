@@ -100,28 +100,26 @@ Fuzzing is configured using **cargo-fuzz** (libFuzzer) with coverage-guided muta
 
 #### 3. **fuzz_mullvad_relay_parsing**
 
-**Purpose**: Fuzzes JSON deserialization of Mullvad API relay lists.
+**Purpose**: Fuzzes JSON deserialisation of the Mullvad www API relay list
+(also the relay cache format).
 
 **Tested Functions**:
-- `serde_json::from_str::<RelayList>()` - JSON parsing
-- Relay validation pipeline
+- `serde_json::from_slice::<Vec<Relay>>()` - JSON parsing (single `Relay` objects too)
+- `mullvad_api::validate_relay()` - per-relay validation pipeline
+- Serialise/reparse round trip, as the relay cache does
 
-**Example Input**:
+**Example Input** (a bare array; `pubkey` also accepts the `public_key` alias):
 ```json
-{
-  "wireguard": {
-    "relays": [{
-      "hostname": "se-sto-wg-001",
-      "ipv4_addr_in": "185.65.134.66",
-      "ipv6_addr_in": "2a03:1b20:5:f011::a01f",
-      "public_key": "WJvRtX+jiRq/yvJKdYZKcMJl6gk0Gs4RN7WBFnoJnXs=",
-      "multihop_port": 51820,
-      "country_code": "se",
-      "city_name": "Stockholm",
-      "active": true
-    }]
-  }
-}
+[{
+  "hostname": "se-sto-wg-001",
+  "ipv4_addr_in": "185.65.134.66",
+  "ipv6_addr_in": "2a03:1b20:5:f011::a01f",
+  "pubkey": "WJvRtX+jiRq/yvJKdYZKcMJl6gk0Gs4RN7WBFnoJnXs=",
+  "multihop_port": 3155,
+  "country_code": "se",
+  "city_name": "Stockholm",
+  "active": true
+}]
 ```
 
 #### 4. **fuzz_wireguard_config_generation**
@@ -129,9 +127,14 @@ Fuzzing is configured using **cargo-fuzz** (libFuzzer) with coverage-guided muta
 **Purpose**: Tests WireGuard config generation with malformed relay data.
 
 **Tested Functions**:
-- `generate_config()` - WireGuard INI-style config generation
+- `wg_config::generate_config()` - single-hop config
+- `wg_config::generate_multihop_config()` - multi-hop config (entry IP, exit key and port)
 
-**Input Format**: `privateKey|hostname|ipv4|ipv6|publicKey|port|country|city`
+When every input passes validation, the target also asserts that the
+`PrivateKey`, `PublicKey` and `Endpoint` lines are exactly the expected ones.
+
+**Input Format**: `privateKey|ipv4Address|ipv6Address|<entry relay>|<exit relay>`,
+where each relay is `hostname|ipv4|ipv6|pubkey|multihopPort|country|city`
 
 #### 5. **fuzz_malware_heuristics**
 

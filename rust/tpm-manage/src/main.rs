@@ -69,7 +69,11 @@ fn show_status() -> Result<()> {
 
     for dev in &tpm_devices {
         if Path::new(dev).exists() {
-            println!("{} {}", "✓".green(), format!("TPM device found: {}", dev).green());
+            println!(
+                "{} {}",
+                "✓".green(),
+                format!("TPM device found: {}", dev).green()
+            );
             found = true;
         }
     }
@@ -84,7 +88,7 @@ fn show_status() -> Result<()> {
     // Get TPM2 capabilities
     println!("{}", "TPM2 Capabilities:".cyan());
     let output = Command::new("systemd-cryptenroll")
-        .args(&["--tpm2-device=list"])
+        .args(["--tpm2-device=list"])
         .output()
         .context("Failed to list TPM2 devices")?;
 
@@ -97,8 +101,7 @@ fn show_status() -> Result<()> {
     // Check TPM2 PCR values
     println!();
     println!("{}", "TPM2 PCR Banks:".cyan());
-    let pcr_output = Command::new("tpm2_pcrread")
-        .output();
+    let pcr_output = Command::new("tpm2_pcrread").output();
 
     if let Ok(output) = pcr_output {
         if output.status.success() {
@@ -112,7 +115,10 @@ fn show_status() -> Result<()> {
             }
         }
     } else {
-        println!("{}", "tpm2_pcrread not available (install tpm2-tools)".yellow());
+        println!(
+            "{}",
+            "tpm2_pcrread not available (install tpm2-tools)".yellow()
+        );
     }
 
     Ok(())
@@ -193,7 +199,10 @@ fn clear_device(device: &Path) -> Result<()> {
             .bold()
     );
     println!();
-    println!("{}", "This will remove TPM2 auto-unlock (passphrase will still work)".yellow());
+    println!(
+        "{}",
+        "This will remove TPM2 auto-unlock (passphrase will still work)".yellow()
+    );
 
     print!("Continue? [y/N]: ");
     io::stdout().flush()?;
@@ -206,7 +215,7 @@ fn clear_device(device: &Path) -> Result<()> {
     }
 
     let status = Command::new("systemd-cryptenroll")
-        .args(&[device.to_str().unwrap(), "--wipe-slot=tpm2"])
+        .args([device.to_str().unwrap(), "--wipe-slot=tpm2"])
         .status()
         .context("Failed to clear TPM2 enrollment")?;
 
@@ -239,7 +248,7 @@ fn re_enroll_device(device: &Path, pcr: &str) -> Result<()> {
     // Clear existing TPM2 enrollment first
     println!("{}", "Clearing existing TPM2 enrollment...".dimmed());
     let _ = Command::new("systemd-cryptenroll")
-        .args(&[device.to_str().unwrap(), "--wipe-slot=tpm2"])
+        .args([device.to_str().unwrap(), "--wipe-slot=tpm2"])
         .output();
 
     // Enroll TPM2
@@ -288,7 +297,7 @@ fn verify_tpm() -> Result<()> {
     // Try to list TPM2 devices
     if cryptenroll_available {
         let tpm_list = Command::new("systemd-cryptenroll")
-            .args(&["--tpm2-device=list"])
+            .args(["--tpm2-device=list"])
             .output()
             .map(|o| o.status.success())
             .unwrap_or(false);

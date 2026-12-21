@@ -113,7 +113,7 @@ fn show_status() -> Result<()> {
 
     // Find all LUKS devices
     let output = Command::new("lsblk")
-        .args(&["-o", "NAME,TYPE,FSTYPE,SIZE,MOUNTPOINT", "-p"])
+        .args(["-o", "NAME,TYPE,FSTYPE,SIZE,MOUNTPOINT", "-p"])
         .output()
         .context("Failed to run lsblk")?;
 
@@ -173,7 +173,7 @@ fn enroll_tpm2(device: &Path, pcr: &str) -> Result<()> {
 
     // Check if TPM2 is available
     let tpm_check = Command::new("systemd-cryptenroll")
-        .args(&["--tpm2-device=list"])
+        .args(["--tpm2-device=list"])
         .output()
         .context("Failed to check TPM2 availability")?;
 
@@ -273,9 +273,13 @@ fn remove_key(device: &Path, slot: u8) -> Result<()> {
 
     println!(
         "{}",
-        format!("Removing key from slot {} on device: {}", slot, device.display())
-            .red()
-            .bold()
+        format!(
+            "Removing key from slot {} on device: {}",
+            slot,
+            device.display()
+        )
+        .red()
+        .bold()
     );
     println!();
     println!("{}", "WARNING: This action cannot be undone!".red().bold());
@@ -291,11 +295,7 @@ fn remove_key(device: &Path, slot: u8) -> Result<()> {
     }
 
     let status = Command::new("cryptsetup")
-        .args(&[
-            "luksKillSlot",
-            device.to_str().unwrap(),
-            &slot.to_string(),
-        ])
+        .args(["luksKillSlot", device.to_str().unwrap(), &slot.to_string()])
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
@@ -324,7 +324,10 @@ fn rotate_key(device: &Path) -> Result<()> {
             .bold()
     );
     println!();
-    println!("{}", "This will re-encrypt the LUKS header with a new master key.".yellow());
+    println!(
+        "{}",
+        "This will re-encrypt the LUKS header with a new master key.".yellow()
+    );
     println!("{}", "All key slots will remain valid.".yellow());
     println!();
 
@@ -339,7 +342,7 @@ fn rotate_key(device: &Path) -> Result<()> {
     }
 
     let status = Command::new("cryptsetup")
-        .args(&["luksChangeKey", device.to_str().unwrap()])
+        .args(["luksChangeKey", device.to_str().unwrap()])
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
@@ -361,10 +364,13 @@ fn backup_header(device: &Path, output_dir: &Path) -> Result<()> {
     check_device_exists(device)?;
     check_luks_device(device)?;
 
-    std::fs::create_dir_all(output_dir)
-        .context(format!("Failed to create output directory: {}", output_dir.display()))?;
+    std::fs::create_dir_all(output_dir).context(format!(
+        "Failed to create output directory: {}",
+        output_dir.display()
+    ))?;
 
-    let device_name = device.file_name()
+    let device_name = device
+        .file_name()
         .and_then(|n| n.to_str())
         .ok_or_else(|| anyhow!("Invalid device name"))?;
 
@@ -380,7 +386,7 @@ fn backup_header(device: &Path, output_dir: &Path) -> Result<()> {
     println!("Output: {}", backup_file.display().to_string().green());
 
     let status = Command::new("cryptsetup")
-        .args(&[
+        .args([
             "luksHeaderBackup",
             device.to_str().unwrap(),
             "--header-backup-file",
@@ -416,8 +422,18 @@ fn restore_header(device: &Path, backup: &Path) -> Result<()> {
     );
     println!("From backup: {}", backup.display().to_string().yellow());
     println!();
-    println!("{}", "WARNING: This will DESTROY all data on the device!".red().bold());
-    println!("{}", "Make absolutely sure this is the correct device!".red().bold());
+    println!(
+        "{}",
+        "WARNING: This will DESTROY all data on the device!"
+            .red()
+            .bold()
+    );
+    println!(
+        "{}",
+        "Make absolutely sure this is the correct device!"
+            .red()
+            .bold()
+    );
     println!();
 
     print!("Type 'YES' to confirm header restoration: ");
@@ -431,7 +447,7 @@ fn restore_header(device: &Path, backup: &Path) -> Result<()> {
     }
 
     let status = Command::new("cryptsetup")
-        .args(&[
+        .args([
             "luksHeaderRestore",
             device.to_str().unwrap(),
             "--header-backup-file",
@@ -465,7 +481,7 @@ fn test_unlock(device: &Path) -> Result<()> {
     println!("{}", "Enter passphrase to test:".yellow());
 
     let status = Command::new("cryptsetup")
-        .args(&["luksOpen", "--test-passphrase", device.to_str().unwrap()])
+        .args(["luksOpen", "--test-passphrase", device.to_str().unwrap()])
         .stdin(Stdio::inherit())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -496,7 +512,7 @@ fn benchmark(device: &Path) -> Result<()> {
     println!();
 
     let status = Command::new("cryptsetup")
-        .args(&["benchmark", "--cipher", "aes-xts-plain64"])
+        .args(["benchmark", "--cipher", "aes-xts-plain64"])
         .status()
         .context("Failed to run benchmark")?;
 
@@ -525,7 +541,7 @@ fn check_device_exists(device: &Path) -> Result<()> {
 
 fn check_luks_device(device: &Path) -> Result<()> {
     let output = Command::new("cryptsetup")
-        .args(&["isLuks", device.to_str().unwrap()])
+        .args(["isLuks", device.to_str().unwrap()])
         .output()
         .context("Failed to check LUKS status")?;
 

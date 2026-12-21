@@ -136,7 +136,8 @@ fn get_vaults_dir(custom: Option<PathBuf>) -> Result<PathBuf> {
     match custom {
         Some(dir) => Ok(dir),
         None => {
-            let home = dirs::home_dir().ok_or_else(|| anyhow!("Could not determine home directory"))?;
+            let home =
+                dirs::home_dir().ok_or_else(|| anyhow!("Could not determine home directory"))?;
             Ok(home.join("vaults"))
         }
     }
@@ -146,7 +147,8 @@ fn get_mount_dir(custom: Option<PathBuf>) -> Result<PathBuf> {
     match custom {
         Some(dir) => Ok(dir),
         None => {
-            let home = dirs::home_dir().ok_or_else(|| anyhow!("Could not determine home directory"))?;
+            let home =
+                dirs::home_dir().ok_or_else(|| anyhow!("Could not determine home directory"))?;
             Ok(home.join("mnt"))
         }
     }
@@ -163,8 +165,14 @@ fn create_vault(name: &str, vaults_dir: Option<PathBuf>, mount_dir: Option<PathB
         return Err(anyhow!("Vault '{}' already exists", name));
     }
 
-    println!("{}", format!("Creating encrypted vault: {}", name).cyan().bold());
-    println!("Vault storage: {}", vault_path.display().to_string().green());
+    println!(
+        "{}",
+        format!("Creating encrypted vault: {}", name).cyan().bold()
+    );
+    println!(
+        "Vault storage: {}",
+        vault_path.display().to_string().green()
+    );
     println!("Mount point: {}", mount_path.display().to_string().green());
     println!();
 
@@ -173,7 +181,7 @@ fn create_vault(name: &str, vaults_dir: Option<PathBuf>, mount_dir: Option<PathB
 
     println!("{}", "Enter password for new vault:".yellow());
     let status = Command::new("gocryptfs")
-        .args(&["-init", vault_path.to_str().unwrap()])
+        .args(["-init", vault_path.to_str().unwrap()])
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
@@ -205,7 +213,10 @@ fn mount_vault(name: &str, vaults_dir: Option<PathBuf>, mount_dir: Option<PathBu
 
     // Check if already mounted
     if is_mounted(&mount_path)? {
-        println!("{}", format!("Vault '{}' is already mounted", name).yellow());
+        println!(
+            "{}",
+            format!("Vault '{}' is already mounted", name).yellow()
+        );
         return Ok(());
     }
 
@@ -215,7 +226,7 @@ fn mount_vault(name: &str, vaults_dir: Option<PathBuf>, mount_dir: Option<PathBu
     println!("Enter password:");
 
     let status = Command::new("gocryptfs")
-        .args(&[vault_path.to_str().unwrap(), mount_path.to_str().unwrap()])
+        .args([vault_path.to_str().unwrap(), mount_path.to_str().unwrap()])
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
@@ -245,7 +256,7 @@ fn unmount_vault(name: &str, mount_dir: Option<PathBuf>) -> Result<()> {
     println!("{}", format!("Unmounting vault: {}", name).cyan().bold());
 
     let status = Command::new("fusermount")
-        .args(&["-u", mount_path.to_str().unwrap()])
+        .args(["-u", mount_path.to_str().unwrap()])
         .status()
         .context("Failed to unmount vault")?;
 
@@ -264,8 +275,9 @@ fn unmount_all(mount_dir: Option<PathBuf>) -> Result<()> {
     println!("{}", "Unmounting all vaults...".cyan().bold());
 
     // Kill all gocryptfs processes for current user
+    let username = whoami::username().context("Failed to determine current user")?;
     let _ = Command::new("pkill")
-        .args(&["-u", &whoami::username(), "gocryptfs"])
+        .args(["-u", &username, "gocryptfs"])
         .status();
 
     println!("{}", "✓ All vaults unmounted".green().bold());
@@ -308,7 +320,7 @@ fn show_status(_mount_dir: Option<PathBuf>) -> Result<()> {
     println!();
 
     let output = Command::new("findmnt")
-        .args(&["-t", "fuse.gocryptfs", "-o", "TARGET,SOURCE"])
+        .args(["-t", "fuse.gocryptfs", "-o", "TARGET,SOURCE"])
         .output()
         .context("Failed to check mounted vaults")?;
 
@@ -334,11 +346,16 @@ fn change_password(name: &str, vaults_dir: Option<PathBuf>) -> Result<()> {
         return Err(anyhow!("Vault '{}' not found", name));
     }
 
-    println!("{}", format!("Changing password for vault: {}", name).yellow().bold());
+    println!(
+        "{}",
+        format!("Changing password for vault: {}", name)
+            .yellow()
+            .bold()
+    );
     println!();
 
     let status = Command::new("gocryptfs")
-        .args(&["-passwd", vault_path.to_str().unwrap()])
+        .args(["-passwd", vault_path.to_str().unwrap()])
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())
         .stderr(Stdio::inherit())
@@ -367,7 +384,10 @@ fn remove_vault(name: &str, vaults_dir: Option<PathBuf>, mount_dir: Option<PathB
     }
 
     println!("{}", format!("Removing vault: {}", name).red().bold());
-    println!("{}", "WARNING: This will DELETE all encrypted data!".red().bold());
+    println!(
+        "{}",
+        "WARNING: This will DELETE all encrypted data!".red().bold()
+    );
     println!();
 
     print!("Type 'DELETE {}' to confirm: ", name);
@@ -383,13 +403,12 @@ fn remove_vault(name: &str, vaults_dir: Option<PathBuf>, mount_dir: Option<PathB
     // Unmount if mounted
     if is_mounted(&mount_path)? {
         let _ = Command::new("fusermount")
-            .args(&["-u", mount_path.to_str().unwrap()])
+            .args(["-u", mount_path.to_str().unwrap()])
             .status();
     }
 
     // Remove vault directory
-    std::fs::remove_dir_all(&vault_path)
-        .context("Failed to remove vault directory")?;
+    std::fs::remove_dir_all(&vault_path).context("Failed to remove vault directory")?;
 
     println!();
     println!("{}", "✓ Vault removed successfully".green().bold());
@@ -399,7 +418,7 @@ fn remove_vault(name: &str, vaults_dir: Option<PathBuf>, mount_dir: Option<PathB
 
 fn is_mounted(path: &Path) -> Result<bool> {
     let output = Command::new("mountpoint")
-        .args(&["-q", path.to_str().unwrap()])
+        .args(["-q", path.to_str().unwrap()])
         .output()
         .context("Failed to check mount status")?;
 

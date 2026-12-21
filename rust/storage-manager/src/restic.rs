@@ -401,7 +401,7 @@ fn generate_services(_force: bool) -> Result<()> {
     println!("\n{} Enable backups with:", "→".blue());
     println!("  sudo systemctl daemon-reload");
 
-    for (name, _) in &config.backups {
+    for name in config.backups.keys() {
         println!("  sudo systemctl enable --now restic-backup@{}.timer", name);
     }
 

@@ -25,41 +25,53 @@ license = "MIT"
 
 [workspace.dependencies]
 # CLI and terminal
-clap = { version = "4.5", features = ["derive", "cargo"] }
-colored = "2.1"
+clap = { version = "4.6", features = ["derive", "cargo"] }
+colored = "3.1"
 
 # Error handling
 anyhow = "1.0"
-thiserror = "1.0"
+thiserror = "2.0"
 
 # File system and paths
-walkdir = "2.5"
-dirs = "5.0"
+walkdir = "3.1"
+dirs = "7.0"
 
 # Process execution
-which = "6.0"
+which = "8.0"
 
 # Serialization
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
-toml = "0.8"
+toml = "1.2"
 
 # SSH and crypto (for future use)
 ssh2 = "0.9"
 
 # HTTP client (for Mullvad API)
-reqwest = { version = "0.11", features = ["json", "blocking"] }
+# reqwest 0.13 defaults to rustls; keep native-tls (system OpenSSL) as with
+# 0.11, plus the charset/http2/system-proxy behaviour 0.11 had built in.
+reqwest = { version = "0.13", default-features = false, features = [
+    "json",
+    "blocking",
+    "native-tls",
+    "charset",
+    "http2",
+    "system-proxy",
+] }
 
 # Date/time handling (for cache TTL and metrics)
 chrono = { version = "0.4", features = ["serde"] }
 
 # Random number generation (for relay selection)
-rand = "0.8"
+rand = "0.10"
 
 # System interaction (for cgroups and process management)
-nix = { version = "0.27", features = ["process", "user"] }
+nix = { version = "0.32", features = ["process", "user"] }
 libc = "0.2"
 
 # Additional dependencies for malware-scanner
-uuid = { version = "1.7", features = ["v4", "serde"] }
-notify-rust = "4.10"
+uuid = { version = "1.29", features = ["v4", "serde"] }
+notify-rust = "4.19"
+
+# Temporary files (agenix-helper, malware-scanner, wireguard-helper)
+tempfile = "3.27"

@@ -25,8 +25,8 @@ pub struct MullvadApi {
     cache: Cache<Vec<Relay>>,
 }
 
-/// Validate a relay entry from the API
-fn validate_relay(relay: &Relay) -> Result<()> {
+/// Validate a relay entry from the API (public so the fuzz targets can reach it)
+pub fn validate_relay(relay: &Relay) -> Result<()> {
     // Validate hostname format
     crate::validation::validate_hostname(&relay.hostname)
         .with_context(|| format!("Invalid hostname: {}", relay.hostname))?;
@@ -198,8 +198,8 @@ impl MullvadApi {
             anyhow::bail!("No available exit relays for location: {}", exit_location);
         }
 
-        use rand::seq::SliceRandom;
-        let mut rng = rand::thread_rng();
+        use rand::seq::IndexedRandom;
+        let mut rng = rand::rng();
 
         // Pick an exit relay
         let exit = exit_relays
@@ -218,7 +218,10 @@ impl MullvadApi {
                 .collect();
 
             if entry_relays.is_empty() {
-                anyhow::bail!("No available entry relays for multi-hop (need a relay outside {:?})", exit_countries);
+                anyhow::bail!(
+                    "No available entry relays for multi-hop (need a relay outside {:?})",
+                    exit_countries
+                );
             }
 
             let entry = entry_relays
@@ -227,12 +230,14 @@ impl MullvadApi {
                 .clone();
 
             println!("Selected multi-hop route:");
-            println!("  Entry: {} ({}, {})",
+            println!(
+                "  Entry: {} ({}, {})",
                 entry.hostname,
                 entry.city_name.as_deref().unwrap_or("Unknown"),
                 entry.country_code
             );
-            println!("  Exit:  {} ({}, {})",
+            println!(
+                "  Exit:  {} ({}, {})",
                 exit.hostname,
                 exit.city_name.as_deref().unwrap_or("Unknown"),
                 exit.country_code
@@ -241,7 +246,8 @@ impl MullvadApi {
             Ok(vec![entry, exit])
         } else {
             // Single-hop: direct to exit
-            println!("Selected relay: {} ({}, {})",
+            println!(
+                "Selected relay: {} ({}, {})",
                 exit.hostname,
                 exit.city_name.as_deref().unwrap_or("Unknown"),
                 exit.country_code

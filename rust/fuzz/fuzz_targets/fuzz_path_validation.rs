@@ -1,8 +1,8 @@
 #![no_main]
 
+use agenix_helper::validation::validate_path_in_directory;
 use libfuzzer_sys::fuzz_target;
 use std::path::PathBuf;
-use agenix_helper::validation::validate_path_in_directory;
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(s) = std::str::from_utf8(data) {
