@@ -10,7 +10,7 @@ Codex, Antigravity CLI (`agy`) and OpenCode; Claude Design in Claude Code only:
 | Context7 | Shared stdio launcher | `CONTEXT7_API_KEY`, if available |
 | Perplexity Computer | HTTP | Each client's OAuth login |
 | ElevenLabs | Shared stdio launcher, official package 0.12.2 | `ELEVENLABS_API_KEY`; base path declared (home directory) |
-| Scrapling (`scrapling`) | Shared stdio launcher, `scrapling[ai]` 0.4.15 with the bundle's `playwright` | None |
+| Scrapling (`scrapling`) | Shared stdio launcher, `scrapling[ai]` 0.5.4 with the bundle's `playwright` | None |
 | Playwright (`playwright`) | Shared stdio launcher, nixpkgs `playwright-mcp` | None |
 | code-review-graph (`code-review-graph`) | Shared stdio launcher, `pkgs/code-review-graph.nix` (2.3.9 via uvx) | None |
 | graphify (`graphify`) | Shared stdio launcher, `graphify-mcp` from `pkgs/graphify` (0.9.91) | None |
@@ -24,7 +24,7 @@ Claude-in-Chrome, which is blocked (see [CLAUDE-SETTINGS.md](CLAUDE-SETTINGS.md)
 
 | Server | Transport | Browser |
 | --- | --- | --- |
-| `brave-devtools` | Shared launcher, npm `chrome-devtools-mcp` 1.10.1 | `/run/current-system/sw/bin/brave` |
+| `brave-devtools` | Shared launcher, npm `chrome-devtools-mcp` 1.17.0 | `/run/current-system/sw/bin/brave` |
 | `firefox-developer` | Shared launcher, nixpkgs `firefox-devtools-mcp` | `/run/current-system/sw/bin/firefox-devedition` |
 
 Claude Code alone also gets `davinci-resolve` on hosts whose NixOS
@@ -122,21 +122,35 @@ Context7, ElevenLabs and Scrapling need network access on first launch to instal
 runtime packages. ElevenLabs and Scrapling are pinned; Context7 follows the
 existing Ubuntu npx setup.
 
-Scrapling runs `uvx --from "scrapling[ai]==0.4.15" --with "playwright==<bundle>"
+Scrapling runs `uvx --from "scrapling[ai]==0.5.4" --with "playwright==<bundle>"
 scrapling mcp` through the same uv wrapper (`pkgs/uv-manylinux.nix`), which
 fixes greenlet's `libstdc++` import, points `PLAYWRIGHT_BROWSERS_PATH` at the
-nixpkgs browser bundle and constrains `playwright`/`patchright` to the bundle's
-revisions. The `playwright` pin is read from `python3Packages.playwright`
-(1.63.0, `just check-playwright`), so it moves with the bundle. Its name,
-`scrapling`, is the one syntek-media and syntek-author use at project scope, so
-the two entries are one server. Never run `scrapling install`: the store is
-read-only and the browsers are already there. It lists 13 tools: `fetch`,
-`bulk_fetch` (DynamicFetcher, Playwright), `stealthy_fetch`,
-`bulk_stealthy_fetch` (StealthyFetcher, patchright), `make_request`,
-`bulk_get` (plain HTTP, curl_cffi), `open_session`, `open_request_session`,
-`session_fetch`, `session_make_request`, `list_sessions`, `close_session` and
-`screenshot`. Both browser fetchers launch the bundle's Chromium (revision
-1243); Scrapling 0.4.15 no longer uses camoufox. Only the `real_chrome` option
+nixpkgs browser bundle (merged with the Chromium revisions patchright needs,
+below) and constrains `playwright`/`patchright` to the revisions there. The
+`playwright` pin is read from `python3Packages.playwright` (1.65.3,
+`just check-playwright`), so it moves with the bundle. Its name, `scrapling`,
+is the one syntek-media and syntek-author use at project scope, so the two
+entries are one server. Never run `scrapling install`: the store is read-only
+and the browsers are already there. Scrapling 0.5.4 lists 17 tools:
+`make_request`, `open_request_session`, `session_make_request` (plain HTTP,
+curl_cffi), `browser_fetch_once`, `browser_open`, `browser_fetch`,
+`browser_extract`, `browser_actions`, `browser_evaluate`, `browser_observe`,
+`browser_screenshot`, `browser_network_requests`, `browser_network_request`,
+`browser_save_state`, `browser_load_state` (a stealth Chromium through
+patchright), `list_sessions` and `close_session`. The 0.4 line's `fetch`,
+`stealthy_fetch`, their `bulk_` variants, `bulk_get`, `session_fetch` and
+`screenshot` are gone, as is DynamicFetcher: every browser tool launches
+Chromium through patchright, and Scrapling no longer uses camoufox.
+
+patchright runs one line behind the bundle. PyPI's newest, 1.64.4, asks for
+Chromium and Chromium headless shell at revision 1248, which the 1.65.2 bundle
+(revision 1255) does not ship. Rather than fake a match, the uv wrapper's
+browsers directory adds those two revisions from the nixpkgs that shipped them
+(the `nixpkgs-playwright-1-64` flake input, via an overlay in
+`modules/software/development.nix`), so patchright and `playwright` each find
+their own; `browser_fetch_once` was checked end to end against it.
+`just check-playwright` reports patchright's pin and whether its revisions are
+present, and says when the extra input can go. Only the `real_chrome` option
 does not work here, as it looks for Google Chrome at its FHS path; pass
 `executable_path` (or set `SCRAPLING_EXECUTABLE_PATH`) for another Chromium.
 

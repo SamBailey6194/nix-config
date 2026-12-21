@@ -1,11 +1,10 @@
 { config, pkgs, lib, ... }:
 
 let
-  # Language servers not carried by nixpkgs, or carried too old — see pkgs/*.nix
+  # Language servers not carried by nixpkgs — see pkgs/*.nix
   # for why. Same derivations modules/software/development.nix puts on PATH.
   laravel-ls = pkgs.callPackage ../../pkgs/laravel-ls.nix { };
   django-template-lsp = pkgs.callPackage ../../pkgs/django-template-lsp.nix { };
-  htmx-lsp = pkgs.callPackage ../../pkgs/htmx-lsp.nix { };
   pytest-language-server = pkgs.callPackage ../../pkgs/pytest-language-server.nix { };
   django-language-server = pkgs.callPackage ../../pkgs/django-language-server.nix { };
   quadlet-lsp = pkgs.callPackage ../../pkgs/quadlet-lsp.nix { };
@@ -667,13 +666,13 @@ in
       -- reason to run it on every TypeScript buffer. (Zed has no htmx extension;
       -- this is Neovim-only.)
       --
-      -- Built from pkgs/htmx-lsp.nix rather than pkgs.htmx-lsp: the nixpkgs rev
-      -- predates the upstream fix for answering requests it has no data for with
-      -- a null result *and* a null error, which Neovim rightly rejected as a
-      -- malformed message on every buffer close.
+      -- nixpkgs' htmx-lsp (upstream a05bf01) carries cd53ae7, the fix for
+      -- answering requests it has no data for with a null result *and* a null
+      -- error, which Neovim rightly rejected as a malformed message on every
+      -- buffer close. Older nixpkgs revs needed a local build for that.
       ${linuxOnly ''
         lsp('htmx', {
-          cmd = { '${htmx-lsp}/bin/htmx-lsp' },
+          cmd = { '${pkgs.htmx-lsp}/bin/htmx-lsp' },
           filetypes = { 'html', 'htmldjango', 'blade', 'php', 'twig', 'eruby' },
         })''}
 

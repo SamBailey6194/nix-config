@@ -78,7 +78,10 @@ let
     ++ lib.optional (cfg.sshfsPublicKey == null) "sshfsPublicKey     (sshfs key: the laptop's ~/devtower)";
 in
 {
-  imports = [ ../../modules/network/wireguard-home.nix ];
+  imports = [
+    ../../modules/network/wireguard-home.nix
+    ../../modules/hardware/usbip.nix
+  ];
 
   options.laptopTunnel = {
     sshLoginPublicKey = lib.mkOption {
@@ -115,6 +118,15 @@ in
         sshfsPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILz4IFUYc9CQEkoccdiKNbfoSkLxPDpngcT8Izebl996 root@laptop-intel sshfs -> devtower";
       };
 
+      # USB devices plugged into the laptop, attached here while `usb-share`
+      # holds an `ssh devtower` session open (docs/LAPTOP-TUNNEL.md, "USB
+      # devices from the laptop (USB/IP)"). It rides on the login session's
+      # SSH reverse forward to this PC's loopback (sshd: AllowTcpForwarding
+      # is OpenSSH's default yes on port 22, GatewayPorts no), so the
+      # wg-laptop firewall (below) needs no new port. The sshfs jail's Match
+      # block (port 2222) keeps forwarding off.
+      services.usbipShare.client.enable = true;
+
       # Login key only; the sshfs key goes to the jail's own file below.
       users.users.sam-desktop.openssh.authorizedKeys.keys =
         lib.optional (cfg.sshLoginPublicKey != null) (loginEntry cfg.sshLoginPublicKey);
@@ -128,9 +140,15 @@ in
           + "mount\"), then rebuild. Password login is unaffected.\n"
         )
         ++ lib.optional (cfg.sshfsPublicKey != null && !jailOn) (
+          # Name only the condition(s) that actually fail: in the staged
+          # configurations it is sshd (only the full stage enables it), which
+          # the old text did not tell apart from a missing data drive.
           "laptop-tunnel: the sshfs key is set but its SFTP jail (port ${toString sftpPort}) is left out:\n"
-          + "it needs services.openssh and the data drive (dataPair.data.partUuid in\n"
-          + "hosts/devtower-intel/disks.nix). The laptop's ~/devtower will not mount.\n"
+          + lib.optionalString (!config.services.openssh.enable)
+            "  - services.openssh is off in this configuration (the full stage, .#devtower-intel, enables it)\n"
+          + lib.optionalString (!dataOn)
+            "  - the data drive is not set (dataPair.data.partUuid in hosts/devtower-intel/disks.nix)\n"
+          + "The laptop's ~/devtower will not mount.\n"
         );
 
       networking.wireguard-home.tunnels.laptop = {

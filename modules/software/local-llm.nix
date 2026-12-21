@@ -259,7 +259,7 @@ in
       text = ''
         exec ${pkgs.python3}/bin/python ${../../scripts/local-llm-control.py} "$@"
       '';
-    });
+    }) ++ lib.optional cfg.serverEnable (pkgs.callPackage ../../pkgs/local-llm-stats.nix { });
     environment.etc."local-llm/control.json" = lib.mkIf cfg.serverEnable {
       text = builtins.toJSON {
         defaultModel = cfg.defaultModel;
@@ -268,6 +268,12 @@ in
         swapBinary = lib.getExe config.services.llama-swap.package;
         listen = "${cfg.host}:${toString cfg.port}";
         url = "http://${cfg.host}:${toString cfg.port}";
+        # For local-llm-stats bench: the same llama-bench build, model cache
+        # and memory ceiling llama-swap runs with.
+        llamaBench = "${cfg.package}/bin/llama-bench";
+        llamaCache = config.systemd.services.llama-swap.environment.LLAMA_CACHE;
+        memoryHigh = cfg.memoryHigh;
+        memoryMax = cfg.memoryMax;
       };
     };
 
@@ -282,6 +288,13 @@ in
         healthCheckTimeout = 1800;
         globalTTL = 300;
         logToStdout = "both";
+        # The activity log (one row per request: tokens, speeds) that
+        # `just llm-session` reads. It is in memory and capped at 1000 rows by
+        # default; rows are a few hundred bytes, so keep a long session's
+        # worth. Not store.path (on disk, survives restarts): nixpkgs checks
+        # the config with `llama-swap -validate` in the build sandbox, which
+        # rejects a store directory it cannot write, such as /var/cache.
+        metricsMaxInMemory = 20000;
         # The default group router unloads the old model before loading another.
         models = lib.mapAttrs (id: model: {
           cmd = lib.escapeShellArgs ([

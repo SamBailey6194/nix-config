@@ -12,26 +12,13 @@ in
   # Video editing, graphic design, photo editing
   # Requires dedicated GPU (AMD Radeon recommended)
 
-  # Blender 5.2.5 LTS: two bug-fix releases past nixpkgs' 5.2.3 (nixos-unstable
-  # and master, 2026-11-29). Same derivation and patches, newer source; built
-  # from source, so expect a long first build. The guard makes this a no-op once
-  # nixpkgs reaches 5.2.5, after which the overlay can be deleted.
-  nixpkgs.overlays = [
-    # The guard sits inside the value: an overlay's attribute names must not
-    # depend on prev, or evaluation recurses forever.
-    (final: prev: {
-      blender = if !(lib.versionOlder prev.blender.version "5.2.5") then prev.blender
-      else prev.blender.overrideAttrs (finalAttrs: _: {
-        version = "5.2.5";
-        # As nixpkgs' own src (name "source", the unpacked tarball).
-        src = prev.fetchzip {
-          name = "source";
-          url = "https://download.blender.org/source/blender-${finalAttrs.version}.tar.xz";
-          hash = "sha256-rFabqj0WogunlFAevdb2CPCw77tRoc8ynejPU8WjLeA=";
-        };
-      });
-    })
-  ];
+  # Blender comes straight from nixpkgs: 5.3.1 on nixos-unstable (2026-12-16),
+  # the latest stable release and binary-cached, so no source build. 5.3 is not
+  # an LTS; this moves off the 5.2 LTS line (5.2.6). The 5.2.5 source-build
+  # overlay that used to sit here was removed once nixpkgs overtook it. To pin a
+  # newer point release again, override prev.blender's version and src (fetchzip
+  # of download.blender.org/source, name "source") behind a versionOlder guard
+  # inside the value, so the overlay's attribute names never depend on prev.
 
   environment.systemPackages = with pkgs; [
     # Video Editing

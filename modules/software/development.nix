@@ -1,14 +1,12 @@
-{ config, lib, pkgs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 
 let
-  # Language servers that nixpkgs does not carry, plus one it carries too old to
-  # be usable. All three are wired into Zed and Neovim in
-  # home/modules/{editor,neovim}.nix; see the files themselves for why they are
-  # built here rather than pulled from nixpkgs. These `let` bindings shadow the
+  # Language servers that nixpkgs does not carry. They are wired into Zed and
+  # Neovim in home/modules/{editor,neovim}.nix; see the files themselves for why
+  # they are built here rather than pulled from nixpkgs. These `let` bindings shadow the
   # `with pkgs;` names in the package list below.
   laravel-ls = pkgs.callPackage ../../pkgs/laravel-ls.nix { };
   django-template-lsp = pkgs.callPackage ../../pkgs/django-template-lsp.nix { };
-  htmx-lsp = pkgs.callPackage ../../pkgs/htmx-lsp.nix { };
   pytest-language-server = pkgs.callPackage ../../pkgs/pytest-language-server.nix { };
   django-language-server = pkgs.callPackage ../../pkgs/django-language-server.nix { };
   quadlet-lsp = pkgs.callPackage ../../pkgs/quadlet-lsp.nix { };
@@ -24,8 +22,8 @@ let
   # copier, ahead of nixpkgs; see pkgs/copier.nix
   copier = pkgs.callPackage ../../pkgs/copier.nix { };
 
-  # cargo-nextest, cargo-llvm-cov, cargo-edit, rust-bindgen and maturin, ahead
-  # of nixpkgs; see pkgs/cargo-tools.nix
+  # cargo-nextest, rust-bindgen and maturin, ahead of nixpkgs; see
+  # pkgs/cargo-tools.nix
   cargoTools = pkgs.callPackage ../../pkgs/cargo-tools.nix { };
 
   # TEMPORARY: upstream's cargo-cyclonedx-0.5.10 tag tarball changed after
@@ -130,6 +128,27 @@ in
   # Android SDK licence is accepted — this line is that acceptance. Scoped to the
   # hosts that import this module, which are the ones that get the emulator.
   nixpkgs.config.android_sdk.accept_license = true;
+
+  # TEMPORARY: Chromium and Chromium headless shell at revision 1248, from the
+  # nixpkgs that shipped playwright-driver 1.64.1 (the nixpkgs-playwright-1-64
+  # flake input), for patchright 1.64.4 — the newest on PyPI, one line behind
+  # the main bundle. pkgs/uv-manylinux.nix takes this by name through
+  # callPackage and links it beside pkgs.playwright-driver.browsers, so every
+  # uv wrapper (here, the MCP servers in home/modules/mcp-servers.nix and the
+  # uv-built CLIs) sees both sets of revisions. Firefox, WebKit and ffmpeg are
+  # left out: Scrapling drives Chromium only, and ffmpeg 1013 is in the main
+  # bundle already. Remove this, and the flake input, once `just
+  # check-playwright` reports patchright's revisions present without it.
+  nixpkgs.overlays = [
+    (final: _prev: {
+      playwright-browsers-patchright =
+        inputs.nixpkgs-playwright-1-64.legacyPackages.${final.stdenv.hostPlatform.system}.playwright-driver.browsers.override {
+          withFirefox = false;
+          withWebkit = false;
+          withFfmpeg = false;
+        };
+    })
+  ];
 
   # usbmuxd multiplexes the iPhone's USB connection; pymobiledevice3 and
   # libimobiledevice both talk to the phone through its socket. The module adds
@@ -264,10 +283,10 @@ in
     cargoTools.cargo-nextest # faster test runner
     cargo-insta         # snapshot test review (`cargo insta review`)
     cargo-mutants       # mutation testing
-    cargoTools.cargo-llvm-cov # coverage (needs `rustup component add llvm-tools-preview`)
+    cargo-llvm-cov      # coverage (needs `rustup component add llvm-tools-preview`)
     cargo-fuzz          # libFuzzer targets (`cargo +nightly fuzz run`)
     # Dependency hygiene
-    cargoTools.cargo-edit # cargo upgrade / set-version
+    cargo-edit          # cargo upgrade / set-version
     cargo-outdated      # list outdated dependencies
     cargo-machete       # find unused dependencies (fast, stable)
     cargo-udeps         # find unused dependencies (precise, `cargo +nightly udeps`)
@@ -308,7 +327,7 @@ in
     vscode-langservers-extracted  # HTML, CSS, JSON and ESLint servers
     tailwindcss-language-server   # Tailwind class completion + linting
     emmet-language-server         # Emmet abbreviations in HTML/JSX/Blade
-    htmx-lsp                      # hx-* attribute completion (see pkgs/htmx-lsp.nix)
+    htmx-lsp                      # hx-* attribute completion
 
     # Python / Django
     pyright                     # Python type checking
@@ -359,7 +378,7 @@ in
                                 #   are managed by Home Manager
                                 #   (home/modules/mcp-servers.nix), and the
                                 #   store is read-only — bump via nixpkgs.
-    snyk                        # Snyk CLI (Apache-2.0; official 1.1308.4
+    snyk                        # Snyk CLI (Apache-2.0; official 1.1310.0
                                 #   binary, see pkgs/). `snyk test`, `snyk
                                 #   code test`, `snyk sbom`, `snyk mcp`. Auth:
                                 #   `snyk auth` (OAuth) or SNYK_TOKEN.

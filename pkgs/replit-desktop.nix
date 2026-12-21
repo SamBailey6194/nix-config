@@ -6,8 +6,9 @@
 #
 # Only resources/app.asar is kept: it has no native .node modules, so it runs
 # on nixpkgs' current Electron instead of patching Replit's prebuilt Chromium.
-# 1.1.32 bundles Electron 46.0.0-alpha.1 (usr/lib/replit/version), ahead of
-# nixpkgs; it was checked to start and load replit.com on nixpkgs' Electron.
+# 1.1.37 bundles Electron 46.0.0-alpha.1 (usr/lib/replit/version), ahead of
+# nixpkgs' 45.4.1; it was checked on 21/12/2026 to start and load replit.com on
+# nixpkgs' Electron.
 # If a release breaks on it, pin electron_<N> to the bundled major instead.
 #
 # It reports "not packaged" (it runs under the electron binary), so Replit's
@@ -24,14 +25,14 @@
 # and hash to put here.
 stdenvNoCC.mkDerivation rec {
   pname = "replit-desktop";
-  version = "1.1.32";
+  version = "1.1.37";
   # The artefact directory under artifacts/<version>/ in latest-linux.yml.
-  buildId = "1795581582997198";
+  buildId = "1797578830749158";
 
   src = fetchurl {
     url = "https://desktop-updates.replit.com/desktop-app/updates/stable/linux/x64/artifacts/${version}/${buildId}/replit_${version}_amd64.deb";
     # sha512 from latest-linux.yml, converted to SRI.
-    hash = "sha512-s9/XfUCI7tTp9r7P9oQzfT8wHxb3a9cTJF/GHiepqBaOiEMQ/sWuzO609CRoGJuyWrGlWLt9IxwvZfNMTNlJbA==";
+    hash = "sha512-/iErkW7jp9r6vLN95Cp5QOX6kAcZEsbu/ZKRLjzBVYIOFOVb/eiArQE29q0c/h9Tv/yGlXyvq+8rl/FZ+o5IPw==";
   };
 
   nativeBuildInputs = [ binutils zstd makeWrapper ];

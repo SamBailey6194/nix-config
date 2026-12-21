@@ -362,6 +362,167 @@ ssh devtower          # asks for the Dashlane passphrase (once per ssh-agent ses
 ls ~/devtower         # mounts the desktop's data drive (~/Data there) on first access
 ```
 
+## USB devices from the laptop (USB/IP)
+
+A USB device plugged into the laptop (a stick, a card reader, a hardware
+key) can be used on the desktop while you work through `ssh devtower`.
+`usb-share` on the laptop lends it to the desktop for the length of one SSH
+session; leaving that session gives it back.
+
+| Piece | Where | What it does |
+|-------|-------|--------------|
+| `modules/hardware/usbip.nix` | module (both) | `services.usbipShare.server` (laptop): `usbip-host`, the on-demand `usbipd.service`; `.client` (desktop): `vhci-hcd`. Both: the kernel-matched `usbip` tool |
+| `pkgs/usb-share.nix` (`usb-share.sh`, `usb-remote.sh`) | package (both) | `usb-share` (laptop), `usb-remote` (desktop) |
+| `hosts/laptop-intel/configuration-full.nix` | host (laptop) | `services.usbipShare.server.enable` (full config, with `wg-devtower`) |
+| `hosts/devtower-intel/laptop-tunnel.nix` | host (desktop) | `services.usbipShare.client.enable` (every stage) |
+| `tests/usbip.nix` | VM test | `nix build .#checks.x86_64-linux.usbip -L` |
+
+### How it works
+
+```
+laptop-intel                                         devtower-intel
+usbip bind -b 1-2   (usbip-host takes the stick)
+usbipd 127.0.0.1:3240 <── ssh -R 127.0.0.1:33240:127.0.0.1:3240 ── 127.0.0.1:33240
+                         (SSH, TCP 22, inside wg-devtower)          usbip attach (vhci-hcd)
+                                                                    -> /dev/sdX
+```
+
+- **No new firewall port, anywhere.** Everything rides on the SSH connection
+  (TCP 22 inside the tunnel). The desktop's sshd binds the reverse forward
+  to its loopback only (`GatewayPorts no`, asserted by the module; remote
+  forwarding is OpenSSH's default `AllowTcpForwarding yes` on port 22, while
+  the sshfs jail on port 2222 keeps it off). The desktop's `wg-laptop`
+  firewall and the laptop's outbound-only `wg-devtower` rules are unchanged.
+- **usbipd on the laptop: loopback only, and only while sharing.** It has no
+  listen-address option and binds every interface, and the laptop's firewall
+  trusts `tailscale0` and `lo` ahead of any per-port rule, so its unit has
+  `IPAddressDeny=any` + `IPAddressAllow=localhost`: only loopback peers reach
+  it, whatever the interface. TCP 3240 is not in `networking.firewall`
+  (asserted). `usb-share` starts it and stops it again once nothing is shared;
+  it is never started at boot.
+- **One device per `usb-share`.** Its own SSH connection (not your other
+  `ssh devtower` sessions), to the alias's resolved host, user and key, but
+  without the alias's `LocalForward` lines: those would clash with an open
+  `ssh devtower` and trip `ExitOnForwardFailure`, which the reverse forward
+  needs. The forward uses desktop port 33240; a second `usb-share` (another
+  device) moves on to 33241 and so on, up to 33249. Shares open at once are
+  independent: each `usb-remote` finds its own vhci port by the record usbip
+  keeps for it (forward port and busid, in root-only `/var/run/vhci_hcd`)
+  and, when it ends, unmounts and detaches only that port, never another
+  share's.
+- **sudo on both ends** (`usbip bind`/`unbind` and `systemctl start/stop
+  usbipd` on the laptop, `usbip attach`/`detach` on the desktop), asking for
+  each machine's password on the `ssh -t` terminal. No passwordless sudo rule
+  is added.
+- **Who else can reach it while shared**: between bind and attach, any local
+  process on the laptop or the desktop could connect to its loopback port
+  and import the device first; once attached, usbipd refuses it to anyone
+  else. Both machines are single-user, so this window (a second or two) is
+  accepted.
+
+### Use
+
+On the laptop, with the device plugged in:
+
+```bash
+usb-share --list        # busid, vid:pid and name of each device; [shared] marks one lent out
+usb-share               # menu; or: usb-share 1-2   (just usb-share 1-2)
+```
+
+`usb-share` checks the device is not mounted on the laptop, binds it, starts
+`usbipd` and opens `ssh -t devtower` (sudo asks for the laptop's password,
+then ssh for the key passphrase if the agent does not have it, then sudo on
+the desktop for its password). On the desktop, `usb-remote attach` attaches
+it, prints what it became, for example:
+
+```
+usb-remote: attached 1-2 from the laptop as USB/IP port 8
+  SanDisk Corp. : Cruzer Blade (0781:5567)
+  -> remote bus/dev 001/004
+NAME   SIZE FSTYPE LABEL  MOUNTPOINTS
+sdb   14.3G vfat   STICK
+└─sdb1 14.3G vfat  STICK
+```
+
+and opens your normal login shell (zsh) there, with `$USB_REMOTE_DEVICES`
+(this device's disks) and `$USB_REMOTE_PORT` set. Mount it as usual
+(`udisksctl mount -b /dev/sdb1`, or the file manager). Exit the shell (or
+Ctrl-D) when done: it syncs, unmounts what is still mounted from this device
+(only), detaches its port, and the laptop unbinds the device (back to its normal driver) and stops `usbipd` once
+nothing else is shared. Ctrl-C and a dropped connection clean up the same
+way on the laptop (traps). Closing the laptop's terminal instead (a hang-up)
+leaves nobody to type a sudo password: the cleanup then uses `sudo -n`, which
+only works while sudo's timestamp is fresh; otherwise the device stays bound
+and `usbipd` running (loopback only), and a note goes to the journal
+(`journalctl -t usb-share`) and `~/.local/state/usb-share/needs-stop` (shown
+by `usb-share --list`): run `usb-share --stop`.
+
+To run one command instead of a shell: `usb-share 1-2 -- rsync -a
+/run/media/sam-desktop/STICK/photos/ ~/Data/photos/`.
+
+On the desktop, in any shell:
+
+```bash
+usb-remote              # attached devices, which disks are behind each port   (just usb-remote)
+usb-remote detach 8     # unmount port 8's disks, sync, detach port 8   (just usb-remote-detach 8)
+usb-remote detach all   # the same for every USB/IP disk and port       (just usb-remote-detach all)
+```
+
+`detach PORT` touches only that port: its disks are found through sysfs
+(the port's local USB device, then the block devices below it), so another
+share's mounted stick stays mounted and attached. The share whose port was
+detached notices on exit and leaves the rest alone.
+
+Port numbers are vhci's own (SuperSpeed devices start at 8). `sudo usbip
+port` also shows where each came from (`usbip://127.0.0.1:33240/<busid>`);
+without root that line is left out, as usbip keeps it in root-only
+`/var/run/vhci_hcd`.
+
+After a dropped connection, or after closing the laptop's terminal while
+sharing, on the laptop: `usb-share --stop` (or `usb-share --stop 1-2`,
+`just usb-share-stop`) unbinds anything still bound and stops `usbipd`.
+
+### Safety
+
+- **Slow writes, and a drop mid-write can corrupt the stick.** USB/IP over
+  SSH over WireGuard adds latency to every USB request; reading files is fine,
+  bulk writing is slow, and if the link drops while the desktop has unwritten
+  data the filesystem on the stick is left inconsistent. **Do `dd`, Ventoy
+  and other flashing jobs locally on the laptop**, and unmount (or `sync`) on
+  the desktop before leaving the shell. Both tools print this warning.
+- The laptop loses the device while it is shared (usbip-host takes it from
+  its normal driver), so `usb-share` refuses a device that is mounted on the
+  laptop. Unmount it first.
+
+### Troubleshooting
+
+- **`attach failed`, or "usbip: error: ... version"**: both ends must run the
+  same usbip protocol. The tool is built from each machine's own kernel
+  (`config.boot.kernelPackages.usbip`); the protocol rarely changes, but if
+  the two kernels are far apart, rebuild both. Also check the busid is bound
+  on the laptop (`usb-share --list` shows `[shared]`).
+- **`vhci-hcd is not loaded here`**: the desktop is on a stage without
+  `services.usbipShare.client` or has not been rebuilt; `sudo modprobe
+  vhci-hcd` works for now.
+- **`usbip: error: ... device busy` / bind fails**: another program on the
+  laptop holds it (mounted, or a daemon such as a smart-card service);
+  unmount or stop it. A busid already bound from a previous share is reused.
+- **`remote port forwarding failed` for every port 33240-33249**: stale
+  forwards from dead sessions on the desktop. sshd drops them when it notices
+  the dead connection; `ss -ltnp 'sport >= :33240'` on the desktop shows who
+  holds them.
+- **Stale bind after a drop or a closed terminal** (the laptop does not see
+  the stick again): `usb-share --stop`. If `usb-share` itself was killed the
+  trap did not run; after a closed terminal it ran but sudo could not ask
+  for a password (`journalctl -t usb-share`).
+- **The desktop still lists the device after a drop**: the kernel lets go
+  when its TCP connection closes, which after a silent drop (Wi-Fi gone, no
+  FIN) is when the desktop's sshd notices the session is dead. `usb-remote
+  detach all` clears it at once; a filesystem left mounted on the vanished
+  disk needs `sudo umount -l <mountpoint>`.
+- **`usbipd.service` fails to start**: `journalctl -u usbipd`; is
+  `usbip-host` loaded (`lsmod | grep usbip`)?
+
 ## Verify
 
 Desktop:

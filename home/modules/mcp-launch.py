@@ -18,8 +18,8 @@ NEEDS = {
     "context7": {"CONTEXT7_API_KEY"},
     "elevenlabs": {"ELEVENLABS_API_KEY"},
 }
-CHROME_DEVTOOLS_MCP = "chrome-devtools-mcp@1.10.1"
-SCRAPLING = "scrapling[ai]==0.4.15"
+CHROME_DEVTOOLS_MCP = "chrome-devtools-mcp@1.17.0"
+SCRAPLING = "scrapling[ai]==0.5.4"
 
 
 def file_secrets():
@@ -78,9 +78,13 @@ def main():
         os.environ["ELEVENLABS_MCP_BASE_PATH"] = args[1]
         command = [executable, "--python", args[0], "elevenlabs-mcp==0.12.2"]
     elif kind == "scrapling":
-        # The wrapped uvx supplies the greenlet library path, the nixpkgs browser
-        # bundle and its version constraints; the Playwright pin is the bundle's,
-        # passed from the inventory. Never `scrapling install`: the store is read-only.
+        # The wrapped uvx supplies the greenlet library path, the browser
+        # directory and its version constraints. That directory is
+        # playwrightBrowsers from pkgs/uv-manylinux.nix: the plain nixpkgs bundle
+        # merged with Chromium and its headless shell at revision 1248 for
+        # patchright, which is one release line behind. The Playwright pin is
+        # the plain bundle's, passed from the inventory. Never
+        # `scrapling install`: the store is read-only.
         if len(args) < 2 or not args[1]:
             sys.exit("Scrapling requires the Playwright version argument (home/modules/mcp-servers.nix)")
         command = [executable, "--python", args[0], "--from", SCRAPLING,

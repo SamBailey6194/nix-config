@@ -27,16 +27,16 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "pytest-language-server";
-  version = "0.26.1";
+  version = "0.26.2";
 
   src = fetchFromGitHub {
     owner = "bellini666";
     repo = "pytest-language-server";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-9qJ0OP6cqnD7XdKL838jameWuOKyyIdYgHLVwiBRFJo=";
+    hash = "sha256-Gbvuy0APcc2ukPXsJbQypR3ntMsvRbmpsA2h2I15+TI=";
   };
 
-  cargoHash = "sha256-UQGp1xIEK0GKTx45S9jWfjk87gGPtwJ6hP+ShLc8tRA=";
+  cargoHash = "sha256-IzlIiGXMUB4vvQOf+dbRykvcseZ9WFFpP8QhqG7JHEI=";
 
   meta = {
     description = "Language Server Protocol implementation for pytest";

@@ -9,8 +9,6 @@
 #   curl -s https://crates.io/api/v1/crates/<crate> | jq -r .crate.max_stable_version
 {
   cargo-nextest,
-  cargo-llvm-cov,
-  cargo-edit,
   maturin,
   rust-bindgen,
   rust-bindgen-unwrapped,
@@ -56,48 +54,14 @@ let
 in
 {
   cargo-nextest = bump cargo-nextest rec {
-    version = "0.9.150";
+    version = "0.9.154";
     src = fetchFromGitHub {
       owner = "nextest-rs";
       repo = "nextest";
       tag = "cargo-nextest-${version}";
-      hash = "sha256-8smZD0W9pcVEDnOHt5AOMpWkP5TawOGxsDksoKcb4Ys=";
+      hash = "sha256-D6jHantkfc6/EkpKVA1ityQlitmrKw+Erwgi4UaSG9w=";
     };
-    cargoHash = "sha256-rY+6iJXf7j2Uz1Q7MtbntkBxYCDr+WaP9DUxm6P3hZ4=";
-  };
-
-  # Fetched from crates.io rather than GitHub: upstream does not commit
-  # Cargo.lock (nixpkgs vendors its own), but the published crate carries one.
-  #
-  # Tests are off. In the build sandbox they fail even on nixpkgs' own 0.9.0:
-  # the test harness merges profiles with nixpkgs' llvm-profdata (LLVM 22),
-  # which cannot read what rustc 1.99's instrumentation writes ("no profile
-  # can be merged"). Real use goes through rustup's llvm-tools-preview, which
-  # matches the active rustc, so the binary itself is unaffected. See the
-  # header of nixpkgs' pkgs/by-name/ca/cargo-llvm-cov/package.nix.
-  cargo-llvm-cov = bump cargo-llvm-cov rec {
-    version = "0.9.1";
-    src = fetchCrate {
-      pname = "cargo-llvm-cov";
-      inherit version;
-      hash = "sha256-GajnapkpjlSaKrs7SYl3NvXzfLfQvDEZtDuregBQqBw=";
-    };
-    cargoHash = "sha256-uSMRu+OjdEyxYyGc65Z5vYOcHyOcgf1L3Kxc4QHRM2o=";
-    extra = {
-      postPatch = "";
-      doCheck = false;
-    };
-  };
-
-  cargo-edit = bump cargo-edit rec {
-    version = "0.13.14";
-    src = fetchFromGitHub {
-      owner = "killercup";
-      repo = "cargo-edit";
-      rev = "v${version}";
-      hash = "sha256-Hp4hAaVVTBUwPMdCD27uqLUpj40zLN1RNaee1IsFVSY=";
-    };
-    cargoHash = "sha256-bDYIsDj5+t55ET9CE7DTyKqIv8Jp0ghPGMkDTTH6cQU=";
+    cargoHash = "sha256-4lzcTkyeUUg98hGNuhnWhd7cWodlS3arqliZoDRvRYg=";
   };
 
   # Only the CLI on PATH. rustPlatform.maturinBuildHook (nixpkgs Python

@@ -5,6 +5,16 @@
     # Core
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
 
+    # TEMPORARY: the nixpkgs that shipped playwright-driver 1.64.1, pinned by
+    # rev so `nix flake update` never moves it. Only its Chromium and Chromium
+    # headless shell (revision 1248) are used, merged beside the main bundle by
+    # pkgs/uv-manylinux.nix, because patchright (Scrapling's StealthyFetcher)
+    # has no release on nixpkgs' 1.65 line yet and 1.64.4 asks for 1248. Drop
+    # this input, and the overlay in modules/software/development.nix, once
+    # `just check-playwright` shows a patchright whose revisions the main
+    # bundle ships.
+    nixpkgs-playwright-1-64.url = "github:nixos/nixpkgs/a349d4b3ce421fa2a68b233bf13609665ebf0884";
+
     # Home Manager
     home-manager = {
       url = "github:nix-community/home-manager";
@@ -137,6 +147,8 @@
     # Rust CLI tool packages (nix build .#<name>)
     packages.${system} = rustTools // {
       inherit squid-digest;
+      # Bootable stress-test and rescue ISO (just build-stresstest-iso)
+      stresstest-iso = self.nixosConfigurations.stresstest-iso.config.system.build.isoImage;
       default = pkgs.symlinkJoin {
         name = "nix-config-rust-tools";
         paths = builtins.attrValues rustTools;
@@ -448,12 +460,30 @@
         home = "devtower";
         extraModules = [ agenix.nixosModules.default ./hosts/devtower-intel/full.nix ];
       };
+
+      # ============================================================================
+      # STRESSTEST-ISO (bootable USB: stresstest + rescue tools, any x86_64 PC)
+      # Not a host: build the image with `just build-stresstest-iso`
+      # ============================================================================
+
+      stresstest-iso = nixpkgs.lib.nixosSystem {
+        modules = [
+          { nixpkgs.hostPlatform = system; }
+          ./hosts/stresstest-iso
+        ];
+      };
     };
 
     # macOS (employer-issued MacBook, Apple silicon): docs/MACOS.md
     darwinConfigurations.work-mac = inputs.nix-darwin.lib.darwinSystem {
       specialArgs = { inherit inputs; };
       modules = [ ./hosts/work-mac ];
+    };
+
+    # NixOS VM tests (KVM, no root): nix build .#checks.x86_64-linux.<name> -L
+    checks.${system} = {
+      # USB/IP laptop -> devtower over an SSH reverse forward (tests/usbip.nix)
+      usbip = import ./tests/usbip.nix { inherit pkgs; };
     };
 
     # Development Shell (for secret management and Rust development)

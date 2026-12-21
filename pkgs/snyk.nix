@@ -1,10 +1,10 @@
 # snyk — the official Snyk CLI release binary, pinned, in place of nixpkgs' `snyk`.
 #
-# nixpkgs does carry `snyk` (1.1308.1 at the pinned nixpkgs), but it is
+# nixpkgs does carry `snyk` (1.1309.1 at the pinned nixpkgs), but it is
 # buildNpmPackage over github:snyk/cli, which builds only the legacy TypeScript
 # CLI. The published `snyk-linux` is the Go "extensible CLI" (cliv2) with that
 # TypeScript CLI embedded, and several commands live only in the Go layer.
-# Checked against nixpkgs' 1.1308.1 on 05/11/2026:
+# Checked against nixpkgs' 1.1309.1 on 21/12/2026:
 #   - `snyk whoami --experimental` and `snyk sbom` → "Unknown command"
 #   - `snyk mcp` (Snyk's MCP server for coding agents) only prints general help
 # The release binary has all of them. This shadows the nixpkgs attribute in
@@ -34,11 +34,11 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "snyk";
-  version = "1.1308.4";
+  version = "1.1310.0";
 
   src = fetchurl {
     url = "https://static.snyk.io/cli/v${finalAttrs.version}/snyk-linux";
-    hash = "sha256-l5Fy7hKJA/UOQ//yIfIqBolXnyLAhtq6oNGlQWSFubo=";
+    hash = "sha256-p843M79/RiZLoZgdx5hftQ1s2l39N9Ne13T3kkr0hU0=";
   };
 
   dontUnpack = true;

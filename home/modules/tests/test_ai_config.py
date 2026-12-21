@@ -401,9 +401,9 @@ class LaunchTests(unittest.TestCase):
         self.assertEqual(env["ELEVENLABS_API_KEY"], "file")
 
     def test_scrapling_runs_pinned_package_with_bundle_playwright_and_no_secrets(self):
-        command, env = self.run_launcher("scrapling", "/nix/uvx", "/nix/python3", "1.63.0")
-        self.assertEqual(command, ["/nix/uvx", "--python", "/nix/python3", "--from", "scrapling[ai]==0.4.15",
-                                   "--with", "playwright==1.63.0", "scrapling", "mcp"])
+        command, env = self.run_launcher("scrapling", "/nix/uvx", "/nix/python3", "1.65.3")
+        self.assertEqual(command, ["/nix/uvx", "--python", "/nix/python3", "--from", "scrapling[ai]==0.5.4",
+                                   "--with", "playwright==1.65.3", "scrapling", "mcp"])
         self.assertFalse(set(self.SECRETS) & set(env))
         self.assertNotIn("install", command)
         with self.assertRaises(SystemExit):
@@ -418,15 +418,15 @@ class LaunchTests(unittest.TestCase):
         self.assertNotIn("clients", entry)
         wrapper = (MODULES.parents[1] / "pkgs/uv-manylinux.nix").read_text()
         pin = re.search(r'patchrightVersion = "(\d+)\.(\d+)\.(\d+)";', wrapper).groups()
-        # scrapling 0.4.15[fetchers] requires patchright>=1.62.1.
-        self.assertGreaterEqual(tuple(map(int, pin)), (1, 62, 1))
+        # scrapling 0.5.4[fetchers] requires patchright>=1.64.4.
+        self.assertGreaterEqual(tuple(map(int, pin)), (1, 64, 4))
 
     def test_every_agenix_file_key_removed_unless_the_server_needs_it(self):
         # The wrapper sources the whole file; keys the launcher does not list
         # (TYPESAFE_API_KEY, or one added later) must not reach any server.
         agenix = "CONTEXT7_API_KEY=c\nexport FUTURE_KEY='x=y'\n# NOT_A_KEY=1\nTYPESAFE_API_KEY=t\n"
         extra = {"TYPESAFE_API_KEY": "t", "FUTURE_KEY": "x=y"}
-        for argv in (("scrapling", "/nix/uvx", "/nix/python3", "1.63.0"), ("playwright", "/nix/playwright-mcp"),
+        for argv in (("scrapling", "/nix/uvx", "/nix/python3", "1.65.3"), ("playwright", "/nix/playwright-mcp"),
                      ("context7", "/nix/npx"), ("elevenlabs", "/nix/uvx", "/nix/python3", BASE),
                      ("code-review-graph", "/nix/code-review-graph"), ("graphify", "/nix/graphify-mcp")):
             _, env = self.run_launcher(*argv, agenix=agenix, environ=extra)

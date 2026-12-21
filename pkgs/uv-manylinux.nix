@@ -67,6 +67,19 @@
 # Same reasoning as the mcp-mermaid pin in home/modules/claude.nix, which solves
 # this for the Node side.
 #
+# The directory PLAYWRIGHT_BROWSERS_PATH names is not always the bundle itself.
+# When `playwright-browsers-patchright` is in scope (an overlay in
+# modules/software/development.nix puts it in pkgs, and callPackage passes it
+# here by name), it is a merged directory: every revision of
+# pkgs.playwright-driver.browsers plus the extra revisions patchright needs,
+# each top-level entry a symlink to the browser's own store path, exactly as
+# nixpkgs' linkFarm lays the bundle out. Playwright picks its directory by
+# `<name>-<revision>`, so playwright and patchright each find their own and
+# neither is told a version it does not have. A duplicate name fails the build
+# rather than letting one set shadow the other. Without the overlay (a host
+# that does not import development.nix) it is the plain bundle. See "patchright
+# runs one line behind" below.
+#
 # PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD covers the *automatic* download paths only —
 # the driver reads it in installBrowsersForNpmInstall and
 # ensureConfiguredBrowserInstalled, not in the explicit `playwright install`
@@ -100,14 +113,19 @@
 # here drags playwright into an environment that did not already ask for it; it
 # only binds when something in the resolution already depends on one of these.
 #
-# UV_CONSTRAINT is `--constraints` as an environment variable. Measured against
-# uv 0.12.3, it is read by `uv pip install`, `uv pip compile`, `uv pip sync`,
-# `uv tool run` (and so `uvx`), `uv tool install` and `uv add` — which covers the
-# uvx path an MCP server is spawned on, and every ad-hoc `uvx --from ... python`.
+# UV_CONSTRAINT is `--constraints` as an environment variable. Rechecked against
+# uv 0.13.13 (21/12/2026; each subcommand's --help, plus a probe constraint
+# applied through this wrapper), it is read by `uv pip install`, `uv pip
+# compile`, `uv pip sync`, `uv tool run` (and so `uvx`), `uv tool install` and
+# `uv add` — which covers the uvx path an MCP server is spawned on, and every
+# ad-hoc `uvx --from ... python`. `uv add` honours it while resolving but does
+# not write it into pyproject.toml, so the next `uv lock` is free of it.
 #
-# It is NOT read by `uv run`, `uv sync`, `uv lock` or `uv export`: those resolve
-# from a project's lockfile, so a checkout still needs the pin written into its
-# own pyproject.toml. That is the `[tool.uv] constraint-dependencies` block
+# It is NOT read by `uv run` (including `uv run --with`), `uv sync`, `uv lock`,
+# `uv export`, nor by `uv tool upgrade`, which takes no --constraints at all
+# (re-run `uv tool install` to apply it). The project commands resolve from a
+# project's lockfile, so a checkout still needs the pin written into its own
+# pyproject.toml. That is the `[tool.uv] constraint-dependencies` block
 # `just check-playwright` prints, and this variable does not replace it.
 #
 # `--set-default` again, and the variable takes a space-separated list, so a
@@ -125,7 +143,7 @@
 # patchright cannot be derived that way. It is a separate fork (Kaliiiiiiiiii-
 # Vinyzu/patchright-python, what Scrapling's StealthyFetcher drives) on its own
 # release cadence, and nixpkgs' python3Packages.patchright — 1.58.0 as of this
-# writing, against a bundle on the 1.63 line — is packaged independently of
+# writing, against a bundle on the 1.65 line — is packaged independently of
 # playwright-driver, so it tracks the bundle only by coincidence. Deriving from
 # it would pin the wrong revisions with a straight face. Hence a hand-maintained
 # literal, to be rechecked whenever `just check-playwright` reports a move.
@@ -139,24 +157,70 @@
 #       /tmp/pr/patchright/driver/package/browsers.json
 #     ls "$(nix eval --raw '.#nixosConfigurations.laptop-intel.pkgs.playwright-driver.browsers')"
 #
-# Verified for the pins below (30/10/2026, bundle 1.64.1): playwright 1.64.0 and
-# patchright 1.64.3 both ask for chromium 1248, chromium_headless_shell 1248,
-# firefox 1555, webkit 2370 and ffmpeg 1013 — exactly what this bundle ships
-# (winldd and android are Windows/Android-only and absent on Linux either way).
+# Checked for the pins below (21/12/2026, bundle 1.65.2): playwright 1.65.3 asks
+# for chromium 1255, chromium_headless_shell 1255, firefox 1572, webkit 2388 and
+# ffmpeg 1013 — exactly what this bundle ships (winldd and android are
+# Windows/Android-only and absent on Linux either way).
 #
-# The floor matters too: scrapling 0.4.15's `fetchers` extra, which `scrapling[ai]`
+# ── patchright runs one line behind ──────────────────────────────────────────
+#
+# patchright does not match this bundle. PyPI has no patchright on the 1.65 line
+# yet: the newest release is 1.64.4 (02/11/2026), and the upstream Node fork's
+# v1.65.2 (09/12/2026) has not been published for Python. patchright 1.64.4, like
+# 1.64.3 before it, still asks for chromium 1248, chromium_headless_shell 1248,
+# firefox 1555 and webkit 2370 (ffmpeg 1013 matches). The pin sits on the newest
+# 1.64 release rather than a fabricated match, and the two Chromium revisions it
+# wants come from the nixpkgs that shipped them (playwright-driver 1.64.1, the
+# nixpkgs-playwright-1-64 flake input), merged beside the main bundle as
+# described under "Playwright" above. Firefox 1555 and WebKit 2370 are not
+# carried: Scrapling only launches Chromium through patchright, so a patchright
+# Firefox or WebKit launch would still fail with "Executable doesn't exist".
+#
+# Measured on devtower-intel (21/12/2026), through this wrapper's uvx with
+# scrapling[ai]==0.5.4 and playwright==1.65.3: headless Chromium launches via
+# patchright (Chromium 156, revision 1248) and via playwright (Chromium 159,
+# revision 1255), Scrapling's StealthyFetcher and AsyncStealthySession both
+# fetch https://example.com, and so does the MCP server's browser_fetch_once
+# tool, called over stdio. Against the plain bundle the same patchright launch
+# fails with "Executable doesn't exist at .../chromium_headless_shell-1248/...".
+#
+# The extra set is not cheap: about 950 MiB on disk while it is carried (127
+# store paths that the main bundle's closure does not already have, the set
+# included), because the older nixpkgs brings its own glibc and systemd runtime
+# alongside the browsers. Measured on devtower-intel (21/12/2026): `nix path-info
+# -r` of both browser sets, then `nix path-info -s` summed over the paths only
+# the patchright set needs. That cost is a reason to retire it promptly.
+#
+# This is self-retiring. Recheck PyPI for a patchright on the bundle's line;
+# once its browsers.json matches the bundle (`just check-playwright` reports
+# whether patchright's revisions are present in the plain bundle), move the pin,
+# then delete the flake input and the overlay in modules/software/development.nix.
+# This file needs no edit: without the overlay it falls back to the plain bundle.
+#
+# The floor matters too. scrapling 0.4.15's `fetchers` extra, which `scrapling[ai]`
 # (the Scrapling MCP server) pulls in, requires patchright>=1.62.1 and
-# playwright>=1.62.0, so the previous 1.61.2 pin made `uvx --from scrapling[ai]`
-# unresolvable. Scrapling 0.4.15 drives Chromium only (patchright for
-# StealthyFetcher, playwright for DynamicFetcher, both channel "chromium"); it
-# no longer uses camoufox.
+# playwright>=1.62.0, so the earlier 1.61.2 pin made `uvx --from scrapling[ai]`
+# unresolvable. scrapling 0.5.4 (13/12/2026, the version home/modules/mcp-launch.py pins) raises
+# those to patchright>=1.64.4 and playwright>=1.64.1, which is why the pin is
+# 1.64.4 and not 1.64.3: with 1.64.3, the 0.5 line would not resolve at all.
+# Scrapling 0.5.4 launches every browser through patchright, Chromium only:
+# StealthyFetcher and its sessions, which back all the MCP server's browser_*
+# tools (browser_fetch_once, browser_open and the rest). DynamicFetcher is gone
+# from the 0.5 line, and nothing in the package imports playwright; it is still
+# a declared dependency, so its pin still has to resolve. It no longer uses
+# camoufox.
 {
   lib,
   uv,
   symlinkJoin,
   makeWrapper,
   writeText,
+  runCommand,
   playwright-driver,
+  # Extra browser revisions for patchright, linked beside the bundle; null means
+  # the bundle alone. Supplied by the overlay in modules/software/development.nix
+  # — see "patchright runs one line behind" above.
+  playwright-browsers-patchright ? null,
   # Read for its `version` string only — no build, no closure edge. See "Why one
   # pin is derived and the other is a literal" above.
   python3Packages,
@@ -167,7 +231,25 @@
 
 let
   # Hand-maintained; nixpkgs' own patchright does not track the browser bundle.
-  patchrightVersion = "1.64.3";
+  patchrightVersion = "1.64.4";
+
+  # The bundle, or the bundle merged with patchright's revisions. One symlink per
+  # `<name>-<revision>` entry, pointing at the browser's own store path.
+  playwrightBrowsers =
+    if playwright-browsers-patchright == null then
+      playwright-driver.browsers
+    else
+      runCommand "playwright-browsers-merged" { } ''
+        mkdir "$out"
+        for entry in ${playwright-driver.browsers}/* ${playwright-browsers-patchright}/*; do
+          name=$(basename "$entry")
+          if [ -e "$out/$name" ]; then
+            echo "playwright-browsers-merged: $name is in both sets" >&2
+            exit 1
+          fi
+          ln -s "$(readlink -f "$entry")" "$out/$name"
+        done
+      '';
 
   browserConstraints = writeText "uv-browser-constraints.txt" ''
     playwright==${python3Packages.playwright.version}
@@ -187,7 +269,7 @@ symlinkJoin {
     for prog in uv uvx; do
       wrapProgram "$out/bin/$prog" \
         --suffix LD_LIBRARY_PATH : "${lib.makeLibraryPath [ gcc16.cc.lib ]}" \
-        --set-default PLAYWRIGHT_BROWSERS_PATH "${playwright-driver.browsers}" \
+        --set-default PLAYWRIGHT_BROWSERS_PATH "${playwrightBrowsers}" \
         --set-default PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD "1" \
         --set-default UV_CONSTRAINT "${browserConstraints}"
     done
@@ -198,7 +280,7 @@ symlinkJoin {
   # anything that genuinely needs the bare binary.
   passthru = (uv.passthru or { }) // {
     unwrapped = uv;
-    inherit browserConstraints;
+    inherit browserConstraints playwrightBrowsers;
   };
 
   meta = uv.meta // {

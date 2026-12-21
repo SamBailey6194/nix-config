@@ -54,6 +54,8 @@
 
     # devtower-intel thin-client tunnel (split tunnel, 10.201.0.1/32 only)
     ../../modules/network/wireguard-devtower.nix
+    # USB/IP: lend a USB device here to devtower-intel over `ssh devtower`
+    ../../modules/hardware/usbip.nix
 
     # Tailscale: Temporary - will be replaced by Defguard + RustDesk (Syntek Infra repo)
     ../../modules/network/tailscale.nix
@@ -225,6 +227,14 @@
   # devtower-intel's DDEV CA, for its sites through the 8443 forward above.
   # This laptop's own CA (certs/mkcert/laptop-intel.pem, if any) stays trusted.
   software.ddevCA.extraCertificates.devtower-intel = ../../certs/mkcert/devtower-intel.pem;
+
+  # USB devices plugged in here, used on devtower-intel: `usb-share` binds
+  # one, starts usbipd (loopback only, not at boot) and opens `ssh devtower`
+  # with a reverse forward the desktop attaches through; leaving that shell
+  # gives the device back (docs/LAPTOP-TUNNEL.md, "USB devices from the
+  # laptop (USB/IP)"). Same stage as the wg-devtower tunnel it rides on;
+  # no firewall port is opened (usbipd's 3240 stays closed).
+  services.usbipShare.server.enable = true;
 
   # LUKS encryption with TPM2 auto-unlock
   # After rebuilding, run: just enroll-tpm2 <LUKS UUID from disks/hardware config>

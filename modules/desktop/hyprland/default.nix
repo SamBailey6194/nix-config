@@ -81,6 +81,13 @@
 
   # Required packages for Hyprland ecosystem
   environment.systemPackages = with pkgs; [
+    # Hardware stress testing (see the block after the hyprlock PAM service)
+    (callPackage ../../../pkgs/stresstest.nix { })
+    stress-ng
+    s-tui
+    glmark2
+    vkmark
+
     # GSettings schemas (fixes "does not exist" warnings for cursor-theme/cursor-size)
     gsettings-desktop-schemas
     glib
@@ -154,6 +161,27 @@
   # The package is in environment.systemPackages above; PAM is the only piece
   # that has to come from the system side.
   security.pam.services.hyprlock = { };
+
+  # Hardware stress testing, on every host's desktop stage and up (this is the
+  # module they all import). Each tool loads a different part:
+  #   memtest86+   RAM, from the boot menu (nothing else may be running)
+  #   stress-ng    CPU, caches and memory from Linux: `stress-ng --cpu 0 -t 10m`
+  #   s-tui        terminal graph of load, clocks, temperatures and power, with
+  #                its own stress mode: watch for throttling under load
+  #   glmark2      OpenGL GPU benchmark: `glmark2-wayland` inside Hyprland
+  #   vkmark       Vulkan GPU benchmark: `vkmark --winsys wayland`
+  #   stresstest   all of the above in one command (`just stresstest`): CPU
+  #                and GPU load together, or --cpu / --gpu alone, beside s-tui
+  #                and nvtop in tmux, then a summary of peak temperatures,
+  #                clocks, throttling and scores (docs/STRESS-TEST.md). It
+  #                pins its own copies of these tools, so it works on its own.
+  # nvtop (modules/hardware/*) watches GPU temperature and clocks alongside.
+  # The packages are in environment.systemPackages above.
+
+  # Memtest86+ as a systemd-boot menu entry. Tied to systemd-boot because that
+  # is what boots these hosts today; devtower-intel's rEFInd menu
+  # (modules/boot/refind) is not in use yet and would need its own entry.
+  boot.loader.systemd-boot.memtest86.enable = config.boot.loader.systemd-boot.enable;
 
   # Enable sound
   security.rtkit.enable = true;

@@ -235,5 +235,5 @@ WebdriverIO instead (`sudo safaridriver --enable` once).
 - **Claude Code and the MCP servers.** Check the employer's AI policy first.
 - **Containers.** Docker Desktop may need a paid licence, so use what the
   employer provides.
-- Language servers packaged here for Linux only: laravel-ls, htmx-lsp, djls,
+- Language servers set up for Linux only: laravel-ls, htmx-lsp, djls,
   pytest-language-server and quadlet-lsp. systemd-lsp is left out as well.

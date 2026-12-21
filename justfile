@@ -389,7 +389,12 @@ check *HOSTS:
       printf '%-32s ' "$host"
       if "${cap[@]}" nix eval --raw ".#nixosConfigurations.$host.config.system.build.toplevel.drvPath" >/dev/null 2>"$err"; then
         echo ok
-        grep -i 'warning' "$err" | sed 's/^/    /' || true
+        # Whole warnings: Nix indents a multi-line warning's continuation
+        # lines, which a plain grep for "warning" would cut off (losing the
+        # "missing:" list and what to do).
+        awk 'tolower($0) ~ /warning/ { w = 1; print "    " $0; next }
+             w && /^[[:space:]]/ { print "    " $0; next }
+             { w = 0 }' "$err"
       else
         echo FAILED
         tail -n 20 "$err" | sed 's/^/    /'
@@ -583,10 +588,14 @@ dev:
     nix develop
 
 # `uv`/`uvx` are wrapped (pkgs/uv-manylinux.nix) to point PLAYWRIGHT_BROWSERS_PATH at
-# pkgs.playwright-driver.browsers, and Playwright pins an exact Chromium *revision*
-# per release. A project whose lockfile resolves a different release fails at launch
-# with "Executable doesn't exist at .../chromium_headless_shell-<rev>". Run this
-# after `just update` to see whether the required pin has moved.
+# pkgs.playwright-driver.browsers, merged with the extra Chromium revisions
+# patchright needs while it runs a line behind, and Playwright pins an exact
+# Chromium *revision* per release. A project whose lockfile resolves a different
+# release fails at launch with "Executable doesn't exist at
+# .../chromium_headless_shell-<rev>". Run this after `just update` to see whether
+# the required pin has moved, and whether patchright has caught up so the extra
+# revisions (the nixpkgs-playwright-1-64 flake input) can be dropped. Reading
+# patchright's revisions fetches its wheel from PyPI once, into uv's cache.
 
 # Report which Python playwright release matches the nixpkgs browser bundle
 check-playwright:
@@ -611,6 +620,60 @@ check-playwright:
     echo
     echo "  [tool.uv]"
     echo "  constraint-dependencies = [\"playwright==$wheel\"]"
+    echo
+    # patchright: a hand-maintained literal, not derived from nixpkgs (see
+    # pkgs/uv-manylinux.nix), so read it from there, then ask the wheel itself
+    # which revisions it wants. The wrapper and its browsers directory are
+    # built from the flake source (git-backed, like `.`), exactly as the host
+    # gets them.
+    pin=$(sed -n 's/^  patchrightVersion = "\(.*\)";$/\1/p' pkgs/uv-manylinux.nix)
+    [ -n "$pin" ] || { echo "no patchrightVersion in pkgs/uv-manylinux.nix" >&2; exit 1; }
+    build() {
+        nix build --no-link --print-out-paths --impure --expr "
+          let
+            f = builtins.getFlake \"git+file://$PWD\";
+            uv = f.nixosConfigurations.$host.pkgs.callPackage \"\${f}/pkgs/uv-manylinux.nix\" { };
+          in $1"
+    }
+    uv=$(build uv)
+    merged=$(build uv.playwrightBrowsers)
+    echo "patchright pin (uv-manylinux)   : $pin"
+    echo "uv browsers directory           : $merged"
+    # One "<dir> <installByDefault>" line per browser, dir as Playwright names it.
+    wanted=$("$uv/bin/uvx" --quiet --from "patchright==$pin" python -I -c '
+    import json, pathlib, patchright
+    f = pathlib.Path(patchright.__file__).parent / "driver/package/browsers.json"
+    for b in json.loads(f.read_text())["browsers"]:
+        print(b["name"].replace("-", "_") + "-" + b["revision"], b["installByDefault"])
+    ')
+    echo "patchright revisions            :"
+    chromium_ok=1 bundle_ok=1
+    while read -r dir default; do
+        [ "$default" = True ] || continue  # winldd, android: not on Linux
+        case "$dir" in
+            chromium*|ffmpeg*) needed=1 ;;
+            *) needed=0 ;;  # Scrapling never launches patchright Firefox or WebKit
+        esac
+        if [ -d "$merged/$dir" ]; then state=present; else state=MISSING; fi
+        [ "$needed" = 1 ] && [ "$state" = MISSING ] && chromium_ok=0
+        [ "$needed" = 1 ] && [ ! -d "$browsers/$dir" ] && bundle_ok=0
+        if [ "$needed" = 1 ]; then note=""; else note=" (not carried; Scrapling drives Chromium only)"; fi
+        printf '  %-32s %s%s\n' "$dir" "$state" "$note"
+    done <<< "$wanted"
+    echo
+    if [ "$chromium_ok" = 0 ]; then
+        echo "patchright $pin's Chromium revisions are MISSING from $merged:"
+        echo "StealthyFetcher and Scrapling's MCP browser tools will fail to launch."
+        exit 1
+    elif [ "$bundle_ok" = 1 ]; then
+        echo "The plain bundle already ships patchright $pin's Chromium revisions: drop the"
+        echo "nixpkgs-playwright-1-64 flake input and the overlay in"
+        echo "modules/software/development.nix."
+    else
+        echo "patchright $pin's Chromium revisions come from the extra set (the"
+        echo "nixpkgs-playwright-1-64 input). Check PyPI for a patchright on the"
+        echo "playwright==$wheel line; once its revisions match the bundle, move the pin."
+    fi
 
 # Replit publishes Linux releases through an electron-updater manifest
 # (latest-linux.yml), and the app refuses to run once Replit raises its minimum
@@ -925,6 +988,29 @@ info:
 # Show flake inputs
 show-inputs:
     nix flake metadata . --json | jq '.locks.nodes'
+
+# ============================================================================
+# Hardware Testing
+# ============================================================================
+
+# Stress-test CPU and GPU together with live monitors and a summary (docs/STRESS-TEST.md).
+# Options: --cpu (stress-ng only), --gpu (glmark2 then vkmark), --duration D (default 10m)
+[positional-arguments]
+stresstest *ARGS:
+    stresstest "$@"
+
+# Build the bootable stress-test and rescue ISO (hosts/stresstest-iso) and print
+# its path and sha256 for Ventoy or dd (docs/STRESS-TEST.md)
+build-stresstest-iso:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Lowest CPU priority: squashing the store takes a while and the desktop
+    # should stay usable meanwhile
+    out=$(nice -n19 nix build .#stresstest-iso --no-link --print-out-paths)
+    iso=$(echo "$out"/iso/*.iso)
+    echo "ISO:    $iso"
+    echo "Size:   $(du -h --apparent-size "$iso" | cut -f1)"
+    echo "sha256: $(sha256sum "$iso" | cut -d' ' -f1)"
 
 # ============================================================================
 # VPN Management (Phase 6: Wireguard + Mullvad)
@@ -1252,6 +1338,16 @@ llama-logs:
 llama-flags:
     @llama-server --help
 
+# Token use and speed per model through llama-swap: start [NAME] | report [SESSION] | stop | list | compare A B
+[positional-arguments]
+llm-session *ARGS:
+    @local-llm-stats session "$@"
+
+# llama-bench a catalogue model (CUDA build, compute.slice): MODEL [--as-served] [--force] [FLAGS] | --list | --compare [MODEL]
+[positional-arguments]
+llm-bench *ARGS:
+    @local-llm-stats bench "$@"
+
 # ============================================================================
 # Download automation (ClamAV + deterministic rules + SQLite)
 # ============================================================================
@@ -1294,3 +1390,34 @@ approve-download FILE:
 [positional-arguments]
 restore-download FILE:
     @download-sorter --approve "$1" --force
+
+# ============================================================================
+# USB/IP (laptop -> devtower): a USB device plugged into laptop-intel, used on
+# devtower-intel through `ssh devtower` (docs/LAPTOP-TUNNEL.md, "USB devices
+# from the laptop (USB/IP)")
+# ============================================================================
+
+# laptop-intel: share a USB device with devtower over ssh (menu without BUSID)
+[positional-arguments]
+usb-share *ARGS:
+    @usb-share "$@"
+
+# laptop-intel: list USB devices and which are being shared
+usb-share-list:
+    @usb-share --list
+
+# laptop-intel: clean up after a dropped connection (unbind, stop usbipd)
+[positional-arguments]
+usb-share-stop *BUSID:
+    @usb-share --stop "$@"
+
+# devtower-intel: devices attached from the laptop, and their disks
+usb-remote:
+    @usb-remote list
+
+# devtower-intel: unmount that port's disks, sync and detach it (PORT from
+# usb-remote; other ports are left alone), or "all" for every port. No
+# default, so detaching every share takes an explicit "all".
+[positional-arguments]
+usb-remote-detach PORT:
+    @usb-remote detach "$1"
