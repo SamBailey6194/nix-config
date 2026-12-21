@@ -1,7 +1,7 @@
 # NixOS Installation Guide
 
-**Last Updated**: 03/02/2026
-**Version**: 1.0.0
+**Last Updated**: 21/12/2026
+**Version**: 1.1.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -116,8 +116,14 @@ Each device has 6 configuration stages:
 
 ### Prerequisites
 
-- NixOS Minimal ISO (24.11 or later)
-- USB flash drive (4GB+ for bootable image)
+- NixOS Minimal ISO, current stable (26.11 as of December 2026). The installer's
+  own nixpkgs never reaches the installed system: `nixos-install --flake` builds
+  from this repo's `flake.lock`. A newer ISO matters for its kernel and firmware
+  (new hardware, Wi-Fi) and for installer bug fixes, not for package versions.
+- USB flash drive (4GB+ for bootable image). Writing the ISO wipes the whole
+  stick and leaves a read-only ISO 9660 image, so a BIOS update (which needs a
+  FAT32 stick) needs a second stick, or flash the BIOS first and write the ISO
+  afterwards.
 - Target disk (backup any data first!)
 - Device with internet connection
 - 30GB free space minimum on target disk
@@ -137,18 +143,35 @@ Each device has 6 configuration stages:
 
 ### Step 1: Create Bootable USB
 
-On your current system:
+On your current system, download the latest stable minimal ISO and check it
+against the published SHA-256. The channel's `latest-*` link always points at
+the newest build of the release (26.11.3145 when this was written); the
+checksum file names the real versioned file, so download that name:
 
 ```bash
+mkdir -p ~/ISOs/nixos-26.11 && cd ~/ISOs/nixos-26.11
+channel=https://channels.nixos.org/nixos-26.11
+curl -fLO "$channel/latest-nixos-minimal-x86_64-linux.iso.sha256"
+iso=$(awk '{print $2}' latest-nixos-minimal-x86_64-linux.iso.sha256)
+curl -fL -o "$iso" "$channel/latest-nixos-minimal-x86_64-linux.iso"
+sha256sum -c latest-nixos-minimal-x86_64-linux.iso.sha256   # must print: OK
+
 # Identify USB device (be VERY careful!)
 lsblk
 
-# Create bootable USB (replace sdX with your USB device)
-sudo dd if=nixos-minimal-24.11.iso of=/dev/sdX bs=4M status=progress oflag=sync
+# Unmount it if the desktop auto-mounted it (sdX1, sdX2, ...)
+udisksctl unmount -b /dev/sdX1 || true
+
+# Create bootable USB (replace sdX with the whole device, not a partition)
+sudo dd if="$iso" of=/dev/sdX bs=4M status=progress oflag=sync conv=fsync
 
 # Verify write completed
 sync
 ```
+
+To check which installer a stick already holds, mount it and read
+`version.txt` (e.g. `26.11.3145.278fc0985ac9`; a `pre` in the version means
+a pre-release build from before the release branched).
 
 ### Step 2: Boot NixOS Installer
 
