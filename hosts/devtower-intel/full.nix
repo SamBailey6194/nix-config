@@ -36,9 +36,10 @@ in
   #   run before), readable afterwards with sudo
   # - no resolution token: generation 7 had "resolution max", which on the
   #   RTX 2080 Ti and 4K monitor may pick a mode the screen cannot show
-  # If the screen goes black again, type the LUKS passphrase blind: rEFInd
-  # boots NixOS after its timeout, so a boot means rEFInd worked and only the
-  # display failed.
+  # If the screen stays blank, wait: rEFInd boots NixOS after its timeout and
+  # the TPM unlocks cryptroot without a prompt, so reaching the desktop means
+  # only the display failed. Never booting means rEFInd hung; no refind.log
+  # at all means it stopped before reading refind.conf.
   bootloader.refind = {
     enable = true;
     chainload = true;

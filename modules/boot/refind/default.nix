@@ -14,7 +14,8 @@ let
   cfg = config.bootloader.refind;
   efi = config.boot.loader.efi;
   theme = pkgs.callPackage ../../../pkgs/refind-theme.nix { };
-  # Vendored: nixpkgs removed pkgs.refind (see pkgs/refind/package.nix)
+  # Upstream release binary: nixpkgs removed pkgs.refind, and its gnu-efi 4
+  # source build crashed on 17+ block devices (see pkgs/refind/package.nix)
   refind = pkgs.callPackage ../../../pkgs/refind/package.nix { };
 
   installConfig = pkgs.writeText "refind-install.json" (builtins.toJSON {

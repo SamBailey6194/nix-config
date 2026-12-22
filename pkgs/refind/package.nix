@@ -1,204 +1,64 @@
-# rEFInd 0.14.2, vendored from nixpkgs d5cc683 (pkgs/by-name/re/refind) after
+# rEFInd 0.14.2: the upstream release binaries (refind-bin), not a source build.
+#
 # nixpkgs removed pkgs.refind and boot.loader.refind as unmaintained (Dec 2026).
-# modules/boot/refind needs refind_x64.efi plus its icons and fonts. Only the
-# nixosTests passthru and the maintainers list were dropped.
+# The source build vendored from it used gnu-efi 4.0.2 with Arch's 0.14.2-2
+# patches, and that binary crashed in ScanVolumes() before writing refind.log:
+# rEFInd is compiled without GNU_EFI_USE_MS_ABI, so it calls gnu-efi 4's
+# ms_abi ReallocatePool_1 with System V registers (rdi/rsi/rdx instead of
+# rcx/rdx/r8). AddListElement reallocates the volume list at the 17th block
+# device, and devtower-intel has about 20, so the screen went blank and the
+# keyboard died the moment rEFInd started. Rod Smith's release binaries are
+# built against gnu-efi 3, which has no such mismatch. Upstream has had no
+# release since 0.14.2, so this stays pinned.
+#
+# Layout matches what modules/boot/refind expects:
+#   share/refind/refind_x64.efi, share/refind/icons, share/refind/fonts
 {
   lib,
-  stdenv,
+  stdenvNoCC,
   fetchurl,
-  fetchpatch,
-  gnu-efi,
-  efibootmgr,
-  openssl,
-  withSbsigntool ? false, # currently, cross compiling sbsigntool is broken, so default to false
-  sbsigntool,
-  makeWrapper,
-  installShellFiles,
+  unzip,
 }:
 
-let
-  archids = {
-    x86_64-linux = {
-      hostarch = "x86_64";
-      efiPlatform = "x64";
-    };
-    i686-linux = rec {
-      hostarch = "ia32";
-      efiPlatform = hostarch;
-    };
-    aarch64-linux = {
-      hostarch = "aarch64";
-      efiPlatform = "aa64";
-    };
-  };
-
-  inherit
-    (archids.${stdenv.hostPlatform.system}
-      or (throw "unsupported system: ${stdenv.hostPlatform.system}")
-    )
-    hostarch
-    efiPlatform
-    ;
-in
-
-stdenv.mkDerivation (finalAttrs: {
-  pname = "refind";
+stdenvNoCC.mkDerivation (finalAttrs: {
+  pname = "refind-bin";
   version = "0.14.2";
 
   src = fetchurl {
-    url = "mirror://sourceforge/project/refind/${finalAttrs.version}/refind-src-${finalAttrs.version}.tar.gz";
-    hash = "sha256-99k86A2na4bFZygeoiW2qHkHzob/dyM8k1elIsEVyPA=";
+    url = "mirror://sourceforge/project/refind/${finalAttrs.version}/refind-bin-${finalAttrs.version}.zip";
+    hash = "sha256-QQx4KMT+wvIXm9lWBzUiQVgx0nwAQWOBuPcRU8GQoxE=";
   };
 
-  outputs = [
-    "out"
-    "man"
-  ];
+  nativeBuildInputs = [ unzip ];
 
-  patches = [
-    # Removes hardcoded toolchain for aarch64, allowing successful aarch64 builds.
-    ./0001-toolchain.patch
-    # Avoid leaking the build timestamp
-    # https://sourceforge.net/p/refind/code/merge-requests/53/
-    ./0002-preserve-dates.patch
-
-    # gnu-efi 4 compatibility
-    (fetchpatch {
-      url = "https://gitlab.archlinux.org/archlinux/packaging/packages/refind/-/raw/0.14.2-2/fix-target-option.patch";
-      hash = "sha256-8JxTlgbbgZnXxRrqbPMIBcuT5KEbwXQ8eURKZXeVLU0=";
-    })
-    (fetchpatch {
-      url = "https://gitlab.archlinux.org/archlinux/packaging/packages/refind/-/raw/0.14.2-2/gnu-efi-4-compat.patch";
-      hash = "sha256-F37fCfVhLJBQB8HnNYMN4lSA/+wfuRKUgkT8PBSdkOs=";
-    })
-  ];
-
-  nativeBuildInputs = [
-    makeWrapper
-    installShellFiles
-  ];
-
-  buildInputs = [ gnu-efi ];
-
-  hardeningDisable = [ "stackprotector" ];
-
-  makeFlags = [
-    "prefix="
-    "EFIINC=${gnu-efi}/include/efi"
-    "EFILIB=${gnu-efi}/lib"
-    "GNUEFILIB=${gnu-efi}/lib"
-    "EFICRT0=${gnu-efi}/lib"
-    "HOSTARCH=${hostarch}"
-    "ARCH=${hostarch}"
-  ]
-  ++ lib.optionals stdenv.hostPlatform.isAarch64 [
-    # aarch64 is special for GNU-EFI, see BUILDING.txt
-    "GNUEFI_ARM64_TARGET_SUPPORT=y"
-  ];
-
-  buildFlags = [
-    "gnuefi"
-    "fs_gnuefi"
-  ];
+  dontConfigure = true;
+  dontBuild = true;
+  # EFI binaries: nothing to strip or patch
+  dontFixup = true;
 
   installPhase = ''
     runHook preInstall
 
-    install -d $out/bin/
-    install -d $out/share/refind/drivers_${efiPlatform}/
-    install -d $out/share/refind/tools_${efiPlatform}/
-    install -d $out/share/refind/docs/html/
-    install -d $out/share/refind/docs/Styles/
-    install -d $out/share/refind/fonts/
-    install -d $out/share/refind/icons/
-    install -d $out/share/refind/images/
-    install -d $out/share/refind/keys/
+    share=$out/share/refind
+    install -d $share/drivers_x64 $share/tools_x64 $share/icons $share/fonts $share/docs
 
-    # refind uefi app
-    install -D -m0644 refind/refind_${efiPlatform}.efi $out/share/refind/refind_${efiPlatform}.efi
-
-    # uefi drivers
-    install -D -m0644 drivers_${efiPlatform}/*.efi $out/share/refind/drivers_${efiPlatform}/
-
-    # uefi apps
-    install -D -m0644 gptsync/gptsync_${efiPlatform}.efi $out/share/refind/tools_${efiPlatform}/gptsync_${efiPlatform}.efi
-
-    # helper scripts
-    install -D -m0755 refind-install $out/bin/refind-install
-    install -D -m0755 mkrlconf $out/bin/refind-mkrlconf
-    install -D -m0755 mvrefind $out/bin/refind-mvrefind
-    install -D -m0755 fonts/mkfont.sh $out/bin/refind-mkfont
-
-    # sample config files
-    install -D -m0644 refind.conf-sample $out/share/refind/refind.conf-sample
-
-    # docs
-    install -D -m0644 docs/refind/* $out/share/refind/docs/html/
-    install -D -m0644 docs/Styles/* $out/share/refind/docs/Styles/
-    installManPage docs/man/*.8
-    install -D -m0644 README.txt $out/share/refind/docs/README.txt
-    install -D -m0644 NEWS.txt $out/share/refind/docs/NEWS.txt
-    install -D -m0644 BUILDING.txt $out/share/refind/docs/BUILDING.txt
-    install -D -m0644 CREDITS.txt $out/share/refind/docs/CREDITS.txt
-
-    # fonts
-    install -D -m0644 fonts/* $out/share/refind/fonts/
-    rm -f $out/share/refind/fonts/mkfont.sh
-
-    # icons
-    install -D -m0644 icons/*.png $out/share/refind/icons/
-
-    # images
-    install -D -m0644 images/*.{png,bmp} $out/share/refind/images/
-
-    # keys
-    install -D -m0644 keys/* $out/share/refind/keys/
-
-    # Fix variable definition of 'RefindDir' which is used to locate ressource files.
-    sed -i "s,\bRefindDir=\"\$This.*,RefindDir=$out/share/refind,g" $out/bin/refind-install
+    install -m0644 refind/refind_x64.efi $share/refind_x64.efi
+    install -m0644 refind/drivers_x64/*.efi $share/drivers_x64/
+    install -m0644 refind/tools_x64/*.efi $share/tools_x64/
+    install -m0644 refind/icons/*.png $share/icons/
+    install -m0644 fonts/*.png $share/fonts/
+    install -m0644 refind/refind.conf-sample $share/refind.conf-sample
+    cp -r docs/. $share/docs/
+    install -m0644 NEWS.txt README.txt CREDITS.txt COPYING.txt LICENSE.txt $share/docs/
 
     runHook postInstall
   '';
 
-  postInstall = ''
-    wrapProgram $out/bin/refind-install \
-      --prefix PATH : ${
-        lib.makeBinPath (
-          [
-            efibootmgr
-            openssl
-          ]
-          ++ lib.optional withSbsigntool sbsigntool
-        )
-      }
-    wrapProgram $out/bin/refind-mvrefind \
-      --prefix PATH : ${lib.makeBinPath [ efibootmgr ]}
-  '';
-
   meta = {
-    description = "Graphical {,U}EFI boot manager";
-    longDescription = ''
-      rEFInd is a graphical boot manager for EFI- and UEFI-based
-      computers, such as all Intel-based Macs and recent (most 2011
-      and later) PCs. rEFInd presents a boot menu showing all the EFI
-      boot loaders on the EFI-accessible partitions, and optionally
-      BIOS-bootable partitions on Macs. EFI-compatible OSes, including
-      Linux, provide boot loaders that rEFInd can detect and
-      launch. rEFInd can launch Linux EFI boot loaders such as ELILO,
-      GRUB Legacy, GRUB 2, and 3.3.0 and later kernels with EFI stub
-      support. EFI filesystem drivers for ext2/3/4fs, ReiserFS, HFS+,
-      and ISO-9660 enable rEFInd to read boot loaders from these
-      filesystems, too. rEFInd's ability to detect boot loaders at
-      runtime makes it very easy to use, particularly when paired with
-      Linux kernels that provide EFI stub support.
-    '';
-    homepage = "http://refind.sourceforge.net/";
-    platforms = [
-      "i686-linux"
-      "x86_64-linux"
-      "aarch64-linux"
-    ];
+    description = "Graphical UEFI boot manager (upstream release binaries)";
+    homepage = "https://www.rodsbooks.com/refind/";
     license = lib.licenses.gpl3Plus;
+    sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
+    platforms = [ "x86_64-linux" ];
   };
-
 })

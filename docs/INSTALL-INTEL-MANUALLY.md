@@ -290,8 +290,12 @@ screen and needed a rescue USB. rEFInd logs each run to
 
     sudo cat /boot/EFI/refind/refind.log
 
-If its screen stays black, type the LUKS passphrase anyway: rEFInd boots
-NixOS after its timeout, so a boot means only the display failed.
+If its screen stays blank, wait: rEFInd boots NixOS after its 5-second
+timeout and the TPM unlocks cryptroot with no prompt, so reaching the desktop
+means only rEFInd's display failed. A blank screen that never boots means
+rEFInd itself hung; no `refind.log` at all means it stopped before reading
+`refind.conf` (also check `sudo find /boot -iname 'refind.log*'`, as rEFInd
+falls back to the ESP root when its own directory is not writable).
 
 ```sh
 cd /
