@@ -263,6 +263,21 @@ class BenchTests(unittest.TestCase):
                                  '-fa', 'on', '-nkvo', '1', '-ctk', 'q8_0', '-ctv', 'q8_0'])
         self.assertEqual(skipped, ['--threads-batch 8'])
 
+    def test_served_command_behind_pin_check(self):
+        cmd = ("/nix/store/f/bin/local-llm-fetch run m -- /nix/store/x/bin/llama-server --threads 8 "
+               "--offline --no-mmproj --chat-template-file /nix/store/t-m.jinja")
+        flags, skipped = stats.served_flags(cmd)
+        self.assertEqual(flags, ['-t', '8'])
+        self.assertEqual(skipped, [])
+
+    def test_served_later_flag_wins(self):
+        # A catalogue entry's extraArgs come after the module's flags.
+        cmd = ("llama-server --ubatch-size 128 --no-kv-offload --cache-type-k q8_0 "
+               "--kv-offload --ubatch-size 512 --lazy-mode on")
+        flags, skipped = stats.served_flags(cmd)
+        self.assertEqual(flags, ['-ub', '512', '-nkvo', '0', '-ctk', 'q8_0', '-lzm', 'on'])
+        self.assertEqual(skipped, [])
+
     def test_refuses_while_a_model_is_loaded(self):
         control = {'url': 'http://swap', 'catalog': {'m': {'repo': 'r', 'file': 'f.gguf', 'aliases': []}},
                    'settings': {'models': {}}}

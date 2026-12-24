@@ -48,6 +48,11 @@ class LocalModelControlTests(unittest.TestCase):
             with self.subTest(flag=flag), self.assertRaises(ValueError):
                 control.select_model(self.base, 'first', [flag])
 
+    def test_pinned_template_and_files_cannot_be_overridden(self):
+        for flag in ['--chat-template-file', '--chat-template', '--mmproj', '--model-draft', '--model-url']:
+            with self.subTest(flag=flag), self.assertRaises(ValueError):
+                control.select_model(self.base, 'first', [flag, '/tmp/x'])
+
     def test_unknown_model_is_rejected(self):
         with self.assertRaises(ValueError):
             control.select_model(self.base, 'missing', [])

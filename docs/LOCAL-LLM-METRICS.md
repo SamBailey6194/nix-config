@@ -97,7 +97,7 @@ by the tool. Put MODEL first.
   native context, as serving does.
 - **Model.** llama-bench finds the GGUF in llama-swap's cache by repo and file
   (`-hf ... -hff ... --offline`), exactly as llama-server does, and never
-  downloads. Load a model once with `just llama-start MODEL` to fetch it. A
+  downloads. Fetch a model once with `just llama-fetch MODEL` (or `just llama-start MODEL`); llm-bench also runs the pin check (docs/LOCAL-LLM.md#model-integrity-and-sandboxing). A
   `.gguf` path also works in place of a catalogue key, including one under
   /home (the service sees /home read-only).
 - **Where it runs.** The cache belongs to llama-swap's dynamic user, so the

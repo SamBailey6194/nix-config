@@ -477,8 +477,16 @@ SERVED_FLAGS = {
     '--override-tensor': '-ot', '-ot': '-ot',
     '--split-mode': '-sm', '-sm': '-sm',
     '--tensor-split': '-ts', '-ts': '-ts',
+    '--lazy-mode': '-lzm', '-lzm': '-lzm',
+    '--load-mode': '-lm', '-lm': '-lm',
 }
-SERVED_SWITCHES = {'--no-kv-offload': '-nkvo', '-nkvo': '-nkvo'}
+# Switch -> (llama-bench flag, value). A catalogue entry can undo a module-wide
+# switch (--kv-offload after --no-kv-offload); the last one wins, as in
+# llama-server.
+SERVED_SWITCHES = {
+    '--no-kv-offload': ('-nkvo', '1'), '-nkvo': ('-nkvo', '1'),
+    '--kv-offload': ('-nkvo', '0'), '-kvo': ('-nkvo', '0'),
+}
 # Placement flags: llama-bench's fitting (-fitt) replaces -ngl/-ot, so it is
 # only added by default when none of these is given. -fitc is deliberately not
 # one: it only sets the context to fit for, and on its own would drop the
@@ -493,27 +501,35 @@ OWNED = {'-o', '--output', '-oe', '--output-err', '-m', '--model', '-hf', '-hfr'
 def served_flags(cmd):
     """Translate the catalogue's llama-server command into llama-bench flags."""
     words = shlex.split(cmd)
-    flags, skipped = [], []
+    # The catalogue starts llama-server through `local-llm-fetch run KEY --`.
+    start = words.index('--') + 1 if '--' in words else 0
+    words = words[start:]
+    # One value per llama-bench flag, last one winning as in llama-server:
+    # llama-bench would treat a repeated flag as a sweep over both values.
+    chosen, skipped = {}, []
     index = 1
     while index < len(words):
         word = words[index]
         key, _, inline = word.partition('=')
         if key in SERVED_SWITCHES:
-            flags += [SERVED_SWITCHES[key], '1']
+            bench_flag, value = SERVED_SWITCHES[key]
+            chosen[bench_flag] = value
         elif key in SERVED_FLAGS:
             value = inline if inline else words[index + 1]
             if not inline:
                 index += 1
-            flags += [SERVED_FLAGS[key], value]
+            chosen[SERVED_FLAGS[key]] = value
         elif word.startswith('-'):
             following = words[index + 1] if index + 1 < len(words) else ''
             has_value = not inline and following and not following.startswith('-')
             if key not in ('--host', '--port', '--alias', '--hf-repo', '--hf-file', '--ctx-size',
-                           '--jinja', '--parallel', '--fit'):
+                           '--jinja', '--parallel', '--fit', '--offline', '--no-mmproj',
+                           '--chat-template-file'):
                 skipped.append(word + (' ' + following if has_value else ''))
             if has_value:
                 index += 1
         index += 1
+    flags = [part for flag, value in chosen.items() for part in (flag, value)]
     return flags, skipped
 
 
@@ -751,6 +767,11 @@ def cmd_bench(argv):
     # control.json names the module's own build; before the first rebuild
     # that adds it, the system profile's copy is the same package.
     binary = control.get('llamaBench') or shutil.which('llama-bench') or 'llama-bench'
+    # Catalogue models only run from their pinned, hash-named blobs.
+    pin_check = []
+    if entry is not None and control.get('fetchBinary'):
+        key = next(k for k, v in catalog.items() if v is entry)
+        pin_check = [control['fetchBinary'], 'run', key, '--']
     unit = f'llm-bench-{datetime.now().strftime("%Y%m%d-%H%M%S")}'
     # A transient system service in compute.slice, under llama-swap's own
     # memory limits: the model cache is only readable by llama-swap's dynamic
@@ -768,7 +789,7 @@ def cmd_bench(argv):
                '--property=PrivateTmp=yes', '--property=PrivateNetwork=yes',
                '--property=NoNewPrivileges=yes',
                f'--setenv=LLAMA_CACHE={control.get("llamaCache", "/var/cache/llama-swap/huggingface/hub")}',
-               '--', binary, *model_args, *flags]
+               '--', *pin_check, binary, *model_args, *flags]
     if skipped:
         print(f'Not mirrored from the served command: {", ".join(skipped)}', file=sys.stderr)
     if args.dry_run:

@@ -29,6 +29,19 @@
          if .permission[$r.action] == "deny" then . else .permission[$r.action] = "ask" end)
    elif has("permission") then error("permission is not an object")
    else . end)
+# Security baseline ($d.securityPermissions): asks for shell, web and external
+# directories, put first when no identical rule exists, so later user rules
+# (last match wins) can still make exceptions. v1 keys only where unset; v1
+# names the shell action "bash".
+| ($d.securityPermissions // []) as $security
+| (if (.permissions | type) == "array" then
+     .permissions as $have
+     | .permissions = [$security[] | select(. as $r | $have | index([$r]) | not)] + $have
+   elif (.permission | type) == "object" then
+     reduce $security[] as $r (.;
+       (if $r.action == "shell" then "bash" else $r.action end) as $k
+       | if .permission | has($k) then . else .permission[$k] = $r.effect end)
+   else . end)
 # A missing `lsp` gets the defaults; an object gains only the servers it lacks
 # (its own entries, including `disabled`, win); true/false is left alone.
 | (if $d.lsp == null then .

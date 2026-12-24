@@ -1318,6 +1318,14 @@ llama-start MODEL="qwen3.6-35b-a3b" *FLAGS:
 llama-plan MODEL="qwen3.6-35b-a3b" *FLAGS:
     @local-llm-control plan "$@"
 
+# Download a model's pinned files, checking size and sha256 (the only way models enter the cache)
+llama-fetch MODEL:
+    @local-llm-control fetch {{quote(MODEL)}}
+
+# Re-hash cached model files against their pins (default: every fetched model)
+llama-verify MODEL="all":
+    @local-llm-control verify {{quote(MODEL)}}
+
 # Stop the router and its model, clearing runtime tuning
 llama-stop:
     @local-llm-control stop

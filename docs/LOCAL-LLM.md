@@ -33,9 +33,20 @@ native limit, including the output budget, rather than a YaRN extension.
 | [GPT OSS 20B](https://huggingface.co/unsloth/gpt-oss-20b-GGUF) | 131,072 | 10.83GiB Q4/MXFP4 | Strong candidate; hybrid sliding/full attention keeps cache relatively small |
 | [Devstral Small 2507 24B](https://huggingface.co/unsloth/Devstral-Small-2507-GGUF) | 131,072 | 13.35GiB Q4 | Marginal and likely slow at full context; roughly 10.63GiB Q8 cache |
 | [Gemma 4 26B-A4B](https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF) | 262,144 | 12.66GiB IQ4 | Candidate; hybrid attention, global KV heads and K=V sharing affect cache; verify measured allocation |
+| [Qwen4 35B-A3B](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF) | 1,048,576 (served at 262,144) | 16.03GiB UD-IQ3_XXS + 10.73GiB engram table | Candidate (Dec 2026); IQ4_XS (19.11GiB) is too large here. The engram table is read from disk on demand (`--lazy-mode on`); only 10 of 40 layers keep KV |
+| [Nemotron-Labs Cascade-3 30B-A3B](https://huggingface.co/bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF) | 1,048,576 (served at 262,144) | 17.02GiB Q4_0 | Candidate (Dec 2026), agentic coding; Mamba-2 hybrid, 6 of 52 layers attend (~0.75GiB f16 KV at 262k). No official GGUF: bartowski only; no IQ4_XS by design |
+| [Nanbeige4.3 3B](https://huggingface.co/Nanbeige/Nanbeige4.3-3B-GGUF) | 524,288 (served at 65,536) | 3.47GiB Q6_K | Fast small model for emails, docs, research and first-pass summaries; KV kept on the GPU (`--kv-offload`), ~5.5GiB q8_0 at 64k. Weaker than the 35B-A3B MoEs on long transcripts |
 
-The seven candidates are registered in `modules/software/local-llm-models.nix`.
+The ten candidates are registered in `modules/software/local-llm-models.nix`.
 The larger models are assessed here rather than offered as local working models.
+
+The three December 2026 additions were checked on 2026-12-24: filenames,
+sizes and sha256 against the Hugging Face API (hashes are in the catalogue),
+HF security scans clean, embedded chat templates read, and no bytes after the
+tensor data. Use only the uploaders in the catalogue: lookalike
+"Uncensored"/"abliterated" GGUFs of these models carried poisoned chat
+templates aimed at tool-using agents (JFrog and Malspark, Nov-Dec 2026), and
+Hugging Face's malware scan skips files over 2GB.
 Only the already cached Qwen model has been exercised locally; registration
 does not mean every architecture, tool template or full-length prompt is tested.
 With automatic fitting and desktop VRAM use present, it loaded with CUDA,
@@ -46,8 +57,10 @@ disabled fitting and caused VRAM allocation failures, so they are omitted.
 ## Serving and resource budgets
 
 `llama-swap` listens at `127.0.0.1:8080`, loads one model on demand and unloads
-it after five idle minutes. Weights download on first selection, outside the
-Nix store, into the service cache under `/var/cache/llama-swap`. Each model has
+it after five idle minutes. Weights are fetched (and hash-checked) by
+`just llama-fetch` or the first `just llama-start`, outside the Nix store,
+into the service cache under `/var/cache/llama-swap`; llama-swap itself never
+downloads (see [Model integrity and sandboxing](#model-integrity-and-sandboxing)). Each model has
 one slot and its full native context; `--fit-ctx` equals `--ctx-size` so automatic
 fitting cannot silently reduce context. GPU layers and tensor placement stay
 unset so the fitter can reserve 2GiB VRAM for the desktop. KV caches use host
@@ -84,6 +97,8 @@ From this repository on the installed NixOS development stage or above:
 
 ```sh
 just llama-models
+just llama-fetch qwen4-35b-a3b        # download + sha256-check the pinned files
+just llama-verify                     # re-hash every fetched model (or name one)
 just llama-plan qwen3.6-35b-a3b --threads 6 --batch-size 128
 just llama-start qwen3.6-35b-a3b --threads 6 --batch-size 128
 just llama-start gpt-oss-20b --threads 8 --ubatch-size 64
@@ -100,7 +115,9 @@ restarts llama-swap and loads the selected model through its upstream health
 endpoint. The previous model and active requests are stopped. This mode exposes
 only the selected model through the unchanged loopback endpoint
 `http://127.0.0.1:8080/v1`; select `llama-cpp/<model-id>` in OpenCode too.
-A first weight download/full-context allocation can take a long time.
+It runs `llama-fetch` for the model first (a size check when already cached,
+a download otherwise). A first download/full-context allocation can take a
+long time.
 
 The router admits up to ten outstanding requests per model, while llama-server
 still processes one inference request at a time (`--parallel 1`). Overlapping
@@ -112,7 +129,8 @@ model, including with an older installed catalogue.
 
 Extra flags are passed literally, including quoted values, and appended to that
 model's default command. Thread counts, batch sizes, GPU layers and cache types
-can be tuned. Model identity, host/port, one slot and native context are managed
+can be tuned. Model identity, host/port, one slot, native context, the pinned
+chat template and the set of files loaded (no `--mmproj`, draft model or URL) are managed
 so those flags cannot silently break the OpenCode route or lower its advertised
 context. Credentials must use runtime environment/config files rather than flags.
 Use `just llama-flags` for the pinned build's supported tuning options.
@@ -130,8 +148,10 @@ No model has been downloaded or started by testing these recipes.
 ## OpenCode and Neovim
 
 OpenCode uses the same model IDs and context limits as llama-swap, defaults to
-`llama-cpp/qwen3.6-35b-a3b`, and allows file edits by default. Existing explicit
-permission rules are retained. Missing candidate models are added to an existing
+`llama-cpp/qwen3.6-35b-a3b`, and allows file edits by default. It asks before
+shell commands, web fetches and searches, and access outside the project
+(see [OpenCode approvals](#opencode-approvals)). Existing explicit permission
+rules are retained. Missing candidate models are added to an existing
 provider; the old generated Qwen 32K entry is upgraded to the native context.
 Other customised model entries and an existing default model are retained.
 
@@ -139,6 +159,55 @@ Neovim toggles terminals in the current project: `<leader>cc` Claude Code,
 `<leader>co` Codex, `<leader>cp` OpenCode, `<leader>cg` Antigravity. Buffer
 reload checks pick up agent edits while preserving unsaved editor buffers.
 All four clients use the [shared MCP inventory](SHARED-MCP.md).
+
+## Model integrity and sandboxing
+
+Poisoned GGUF uploads (Malspark, November 2026; JFrog, December 2026) did not
+break out of llama.cpp. They hid instructions in the **embedded chat
+template**, or a payload after the tensor data, aimed at agents with tool
+access. Hugging Face's malware scan skips files over 2GB. The defences here:
+
+| Layer | What it does |
+|-------|--------------|
+| Pins | Each catalogue entry (`modules/software/local-llm-models.nix`) pins a Hugging Face `revision`, the `sha256` and `size` of every file it loads (all split parts) and a reviewed `chatTemplate` |
+| Fetch | `local-llm-fetch@<model>.service` is the only path into the cache: llama-swap's dynamic user, network but no devices, home or capabilities, 2G memory. It downloads at the pinned revision, hashes while writing, refuses a size or hash mismatch (nothing is kept), then links the blob into llama.cpp's cache layout and sets `refs/main` |
+| Launch check | llama-swap starts llama-server through `local-llm-fetch run MODEL --`: every file must resolve to the blob named by its pinned sha256 with the pinned size, or the model does not start. `llm-bench` runs the same check |
+| Templates | `--chat-template-file config/llm-templates/<model>.jinja` replaces the embedded template; `fetch` reports whether the downloaded GGUF's own template matches |
+| Offline server | llama-swap: loopback only (`IPAddressDeny=any`, `IPAddressAllow=localhost`), llama-server `--offline --no-mmproj`; already DynamicUser, `ProtectSystem=strict`, `ProtectHome`, no capabilities, syscall filter, `MemoryDenyWriteExecute` |
+| Verify | `just llama-verify [MODEL]` re-hashes cached blobs offline (`local-llm-verify@.service`, no network) |
+
+Not `ProtectClock` or `PrivateDevices` on llama-swap: either installs a device
+allow list, which would cut llama-server off from `/dev/nvidia*`.
+
+**After this change**, models cached by older builds (llama.cpp's own
+downloads) are not trusted until fetched once: `just llama-fetch MODEL`
+re-links an existing blob with the pinned hash without downloading it
+again, but on-demand loading through `llama-auto` refuses the model until then.
+`just llama-verify` re-hashes them.
+
+### Adding or updating a model
+
+1. Use only the official org or a known quantiser (unsloth, bartowski,
+   mradermacher, ggml-org, lmstudio-community). Avoid "Uncensored",
+   "abliterated" and similar uploads from unknown accounts.
+2. Take the commit and file hashes from the API (`lfs.oid` is the sha256):
+   `https://huggingface.co/api/models/ORG/REPO/revision/main`, then
+   `https://huggingface.co/api/models/ORG/REPO/tree/COMMIT/DIR`.
+3. Extract the template at that commit and review it (no URLs, shell, base64,
+   hidden characters or instructions to run things):
+   `local-llm-fetch template https://huggingface.co/ORG/REPO/resolve/COMMIT/FILE -o config/llm-templates/KEY.jinja`
+4. Add the entry, `git add` the template, rebuild, `just llama-fetch KEY`.
+
+### OpenCode approvals
+
+`home/modules/opencode.nix` puts these rules at the front of OpenCode's
+`permissions` when missing: `shell`, `webfetch`, `websearch` and
+`external_directory` ask. They cover any provider, local or remote, since a
+prompt injection works the same through either. Exceptions added later in the
+list win (last match), for example
+`{ "action": "shell", "resource": "git status *", "effect": "allow" }`.
+Removing a baseline rule brings it back on the next rebuild; override it with
+a later rule instead. `opencode --auto` approves every ask.
 
 The implementation follows the pinned [llama.cpp server flags](https://github.com/ggml-org/llama.cpp/blob/v0.4.1/tools/server/README.md)
 and [llama-swap routing](https://github.com/mostlygeek/llama-swap).

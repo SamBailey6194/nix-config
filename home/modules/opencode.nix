@@ -103,6 +103,17 @@ let
     # OpenCode v2 ordered permission rules. Its edit permission covers writing
     # files and patches; the external-directory policy still applies.
     permissions = [ { action = "edit"; resource = "*"; effect = "allow"; } ];
+    # Model output must not run or reach anything unchecked: a poisoned chat
+    # template or prompt injection works by getting the agent to run a
+    # command, fetch a payload, send data out in a URL or query, or touch
+    # files outside the project. OpenCode's base policy allows all of these.
+    # Each rule is put at the front of the list if no identical rule exists,
+    # so explicit exceptions the user adds later (last match wins, e.g.
+    # `{ action = "shell"; resource = "git status *"; effect = "allow"; }`)
+    # still take effect. A v1 `permission` object gets the same as keys, only
+    # where unset. `opencode --auto` approves every ask.
+    securityPermissions = map (action: { inherit action; resource = "*"; effect = "ask"; })
+      [ "shell" "webfetch" "websearch" "external_directory" ];
     # Per-tool rules for shared servers that declare `tools` (mcp-servers.nix).
     # OpenCode allows any tool no rule covers, so only `ask` is written; the
     # last matching rule wins, so the merge moves these to the end, after any

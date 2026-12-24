@@ -21,7 +21,12 @@ DROPIN = Path('/run/systemd/system/llama-swap.service.d/50-local-model.conf')
 # Credentials belong in runtime environment files, not CLI flags/config output.
 FIXED = {'--host', '--port', '--alias', '-a', '--model', '-m', '--hf-repo',
          '--hf-file', '-hf', '--hf-token', '-hft', '--api-key', '--api-key-file',
-         '--ctx-size', '-c', '--fit-ctx', '--parallel', '-np'}
+         '--ctx-size', '-c', '--fit-ctx', '--parallel', '-np',
+         # Pinned and reviewed: the chat template, and no files beyond the
+         # catalogue's hash-checked ones (projectors, draft models, URLs).
+         '--chat-template', '--chat-template-file', '--model-url', '-mu',
+         '--mmproj', '-mm', '--mmproj-url', '-mmu', '--model-draft', '-md',
+         '--hf-repo-draft', '-hfd', '-hfrd', '--spec-draft-hf', '--ple', '--shard'}
 
 
 def select_model(base, model, flags):
@@ -55,6 +60,26 @@ def systemctl(*arguments):
     subprocess.run(['systemctl', *arguments], check=True)
 
 
+def run_unit(unit):
+    """Start a oneshot unit, showing its output; raise if it fails."""
+    follow = subprocess.Popen(['journalctl', '--follow', '--lines=0', '--output=cat', '--unit', unit])
+    try:
+        time.sleep(0.5)
+        result = subprocess.run(['systemctl', 'start', unit])
+        time.sleep(0.5)
+    finally:
+        follow.terminate()
+        follow.wait()
+    if result.returncode:
+        raise RuntimeError(f'{unit} failed; see journalctl -u {unit}')
+
+
+def unit_name(template, instance):
+    escaped = subprocess.run(['systemd-escape', '--template', f'{template}@.service', instance],
+                             check=True, capture_output=True, text=True)
+    return escaped.stdout.strip()
+
+
 def elevate():
     if os.geteuid() != 0:
         # NixOS grants privileges through this wrapper, not the store binary.
@@ -64,7 +89,7 @@ def elevate():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['models', 'plan', 'start', 'stop', 'auto', 'status'])
+    parser.add_argument('action', choices=['models', 'plan', 'start', 'stop', 'auto', 'status', 'fetch', 'verify'])
     parser.add_argument('model', nargs='?')
     parser.add_argument('flags', nargs=argparse.REMAINDER)
     args = parser.parse_args()
@@ -86,8 +111,19 @@ def main():
     if args.action == 'plan':
         print(selected['models'][model]['cmd'])
         return
+    if args.action in ('fetch', 'verify'):
+        instance = args.model or ('all' if args.action == 'verify' else None)
+        if instance is None:
+            raise ValueError('Name a model to fetch (just llama-models).')
+        if instance != 'all' and instance not in base['catalog']:
+            raise ValueError(f'Unknown model: {instance}. Run just llama-models.')
+        elevate()
+        run_unit(unit_name(f'local-llm-{args.action}', instance))
+        return
     elevate()
     if args.action == 'start':
+        # llama-swap is offline: download (or confirm) the pinned files first.
+        run_unit(unit_name('local-llm-fetch', model))
         # Write an isolated runtime override; keep the service cache, GPU access,
         # DynamicUser, compute.slice and cgroup memory policy from NixOS.
         atomic_write(RUNTIME / 'config.json', json.dumps(selected, indent=2) + '\n')
@@ -104,7 +140,7 @@ def main():
                 if attempt == 29:
                     raise RuntimeError('llama-swap did not become ready; inspect just llama-logs')
                 time.sleep(1)
-        print(f'Loading {model}; first download/full-context allocation can take time.', flush=True)
+        print(f'Loading {model}; full-context allocation can take time.', flush=True)
         endpoint = base['url'] + '/upstream/' + urllib.parse.quote(model, safe='') + '/health'
         try:
             with urllib.request.urlopen(endpoint, timeout=base['settings']['healthCheckTimeout'] + 30) as response:

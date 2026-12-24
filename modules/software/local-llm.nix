@@ -107,9 +107,73 @@
 # SERVING: llama-swap loads one model on demand behind the loopback endpoint.
 # Model weights are runtime cache data, not part of a Nix rebuild. See
 # docs/LOCAL-LLM.md for memory estimates, migration and full-context validation.
+#
+# MODEL SUPPLY CHAIN (docs/LOCAL-LLM.md#model-integrity-and-sandboxing)
+#
+# Every catalogue entry pins a Hugging Face revision, the sha256 and size of
+# each file it loads (every split part), and a reviewed chat template from
+# config/llm-templates. Downloads happen only in local-llm-fetch@<model>.service
+# (`just llama-fetch`), which hashes while it downloads and links the verified
+# blob into llama.cpp's cache layout. llama-swap itself has no network beyond
+# loopback (IPAddressDeny=any), runs llama-server with --offline, and starts
+# it through `local-llm-fetch run`, which refuses a model whose files do not
+# resolve to the pinned blobs. --chat-template-file replaces the GGUF's
+# embedded template, the part poisoned uploads have abused.
 
 let
   cfg = config.services.localLlm;
+
+  localLlmFetch = pkgs.callPackage ../../pkgs/local-llm-fetch.nix { };
+
+  # Shared sandbox for the fetch and verify template units. "all" as the
+  # instance verifies every fetched model.
+  fetchUnit = { description, command, network }: {
+    inherit description;
+    after = lib.optional network "network-online.target";
+    wants = lib.optional network "network-online.target";
+    environment.LLAMA_CACHE = config.systemd.services.llama-swap.environment.LLAMA_CACHE;
+    serviceConfig = {
+      Type = "oneshot";
+      # %I: the unescaped instance (systemd-escape turns "-" into \x2d).
+      ExecStart = "${lib.getExe localLlmFetch} ${command} %I";
+      DynamicUser = true;
+      User = "llama-swap";
+      CacheDirectory = "llama-swap";
+      Slice = "compute.slice";
+      CPUWeight = 25;
+      IOWeight = 25;
+      # Written blobs pass through the page cache, which is reclaimed under
+      # this cap rather than counted against the slice's model budget.
+      MemoryMax = "2G";
+      MemorySwapMax = "0";
+      UMask = "0077";
+      CapabilityBoundingSet = "";
+      NoNewPrivileges = true;
+      ProtectSystem = "strict";
+      ProtectHome = true;
+      PrivateTmp = true;
+      PrivateDevices = true;
+      PrivateIPC = true;
+      PrivateNetwork = !network;
+      ProtectClock = true;
+      ProtectHostname = true;
+      ProtectKernelLogs = true;
+      ProtectKernelModules = true;
+      ProtectKernelTunables = true;
+      ProtectControlGroups = true;
+      ProtectProc = "invisible";
+      ProcSubset = "pid";
+      # AF_NETLINK: glibc's getaddrinfo reads interface addresses through it.
+      RestrictAddressFamilies = if network then [ "AF_INET" "AF_INET6" "AF_UNIX" "AF_NETLINK" ] else [ "AF_UNIX" ];
+      RestrictNamespaces = true;
+      RestrictRealtime = true;
+      RestrictSUIDSGID = true;
+      LockPersonality = true;
+      MemoryDenyWriteExecute = true;
+      SystemCallArchitectures = "native";
+      SystemCallFilter = [ "@system-service" "~@privileged" "~@resources" ];
+    };
+  };
 
   # "7.5" -> "75"; the same mapping nixpkgs uses to build the string itself
   cudaArchitectures = lib.concatMapStringsSep ";" (lib.replaceStrings [ "." ] [ "" ]) cfg.cudaCapabilities;
@@ -215,6 +279,23 @@ in
           cacheType = lib.mkOption { type = lib.types.str; default = "q8_0"; };
           aliases = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ ]; };
           extraArgs = lib.mkOption { type = lib.types.listOf lib.types.str; default = [ ]; };
+          revision = lib.mkOption {
+            type = lib.types.strMatching "[0-9a-f]{40}";
+            description = "Hugging Face commit the files are fetched at (`refs/main` in the cache).";
+          };
+          files = lib.mkOption {
+            description = "Every file the model loads (`file` and all its split parts), keyed by path in the repository.";
+            type = lib.types.attrsOf (lib.types.submodule {
+              options = {
+                sha256 = lib.mkOption { type = lib.types.strMatching "[0-9a-f]{64}"; };
+                size = lib.mkOption { type = lib.types.ints.positive; };
+              };
+            });
+          };
+          chatTemplate = lib.mkOption {
+            type = lib.types.path;
+            description = "Reviewed Jinja chat template passed as --chat-template-file instead of the GGUF's embedded one.";
+          };
         };
       });
     };
@@ -238,7 +319,10 @@ in
   };
 
   config = lib.mkIf cfg.enable {
-    assertions = [
+    assertions = lib.mapAttrsToList (id: model: {
+      assertion = builtins.hasAttr model.file model.files;
+      message = "services.localLlm.models.${id}: files must pin ${model.file} (and every split part).";
+    }) cfg.models ++ [
       {
         assertion = cfg.cudaCapabilities != [ ];
         message = "services.localLlm.cudaCapabilities is empty: list this host's GPU capability, e.g. [ \"7.5\" ] for an RTX 2080 Ti.";
@@ -253,7 +337,7 @@ in
       }
     ];
 
-    environment.systemPackages = [ cfg.package ] ++ lib.optional cfg.serverEnable (pkgs.writeShellApplication {
+    environment.systemPackages = [ cfg.package ] ++ lib.optional cfg.serverEnable localLlmFetch ++ lib.optional cfg.serverEnable (pkgs.writeShellApplication {
       name = "local-llm-control";
       runtimeInputs = [ pkgs.python3 pkgs.systemd ];
       text = ''
@@ -271,6 +355,8 @@ in
         # For local-llm-stats bench: the same llama-bench build, model cache
         # and memory ceiling llama-swap runs with.
         llamaBench = "${cfg.package}/bin/llama-bench";
+        # Pin check run before llama-bench and llama-server (scripts/local-llm-fetch.py).
+        fetchBinary = lib.getExe localLlmFetch;
         llamaCache = config.systemd.services.llama-swap.environment.LLAMA_CACHE;
         memoryHigh = cfg.memoryHigh;
         memoryMax = cfg.memoryMax;
@@ -298,6 +384,9 @@ in
         # The default group router unloads the old model before loading another.
         models = lib.mapAttrs (id: model: {
           cmd = lib.escapeShellArgs ([
+            # Refuses to exec llama-server unless every file resolves to its
+            # pinned blob (cheap: names and sizes; `just llama-verify` re-hashes).
+            (lib.getExe localLlmFetch) "run" id "--"
             "${cfg.package}/bin/llama-server"
             "--host" "127.0.0.1" "--port" "\${PORT}"
             "--hf-repo" model.repo "--hf-file" model.file
@@ -312,6 +401,10 @@ in
             # Host KV avoids consuming all of the 2080 Ti's VRAM at full ctx.
             "--no-kv-offload"
             "--cache-type-k" model.cacheType "--cache-type-v" model.cacheType
+            # Never download (llama-swap has no network); only the pinned
+            # model file, no automatic mmproj/draft sidecars.
+            "--offline" "--no-mmproj"
+            "--chat-template-file" "${model.chatTemplate}"
           ] ++ model.extraArgs);
           proxy = "http://127.0.0.1:\${PORT}";
           # Admit overlapping foreground/background client requests so the
@@ -333,7 +426,32 @@ in
         Restart = lib.mkForce "no";
         CPUWeight = 25;
         IOWeight = 25;
+        # Loopback only: OpenCode reaches it on 127.0.0.1, and llama-server
+        # runs --offline. A compromised model loader cannot call out.
+        IPAddressDeny = "any";
+        IPAddressAllow = "localhost";
+        # Not ProtectClock or PrivateDevices: either installs a device allow
+        # list, which would cut llama-server off from /dev/nvidia*.
+        ProtectKernelLogs = true;
+        RestrictRealtime = true;
+        RestrictSUIDSGID = true;
+        UMask = "0077";
       };
     };
+
+    # The only way models enter the cache: one oneshot per model, as
+    # llama-swap's dynamic user (same name, so the same cache owner), with
+    # network access but nothing else. `just llama-fetch MODEL`.
+    systemd.services."local-llm-fetch@" = lib.mkIf cfg.serverEnable (fetchUnit {
+      description = "Fetch and verify local model %i";
+      command = "fetch";
+      network = true;
+    });
+    # Re-hash cached files against the pins, offline. `just llama-verify`.
+    systemd.services."local-llm-verify@" = lib.mkIf cfg.serverEnable (fetchUnit {
+      description = "Verify cached local model %i";
+      command = "verify";
+      network = false;
+    });
   };
 }
