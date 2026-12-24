@@ -9,6 +9,8 @@
 #
 # Standard library only. Run with -I (isolated mode): no user site-packages,
 # no PYTHON* variables, and the script's directory is not on sys.path.
+# -u: unbuffered, so progress reaches the journal (and `just llama-fetch`)
+# as it happens rather than when the download ends.
 
 stdenvNoCC.mkDerivation {
   pname = "local-llm-fetch";
@@ -41,7 +43,7 @@ stdenvNoCC.mkDerivation {
     mkdir -p "$out/bin"
     cat > "$out/bin/local-llm-fetch" <<EOF
     #!${stdenvNoCC.shell}
-    exec ${python3.interpreter} -I "$out/libexec/local-llm-fetch.py" "\$@"
+    exec ${python3.interpreter} -I -u "$out/libexec/local-llm-fetch.py" "\$@"
     EOF
     chmod +x "$out/bin/local-llm-fetch"
     runHook postInstall
