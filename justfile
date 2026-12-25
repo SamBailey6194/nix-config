@@ -162,6 +162,19 @@ snapshot SUBVOL NAME="":
 cleanup-snapshots KEEP="7":
     sudo btrfs-manage cleanup --keep {{KEEP}}
 
+# Health of every drive: SMART (SATA, NVMe) and btrfs error counters; sleeping drives are not woken
+[positional-arguments]
+disk-health *DEVICES:
+    sudo disk-health "$@"
+
+# Start a SMART self-test: DEVICE (e.g. /dev/nvme0) and short (minutes) or long (hours, HDDs many)
+disk-test DEVICE TYPE="short":
+    sudo smartctl -t {{quote(TYPE)}} {{quote(DEVICE)}}
+
+# Full SMART detail for one drive (attributes, logs, self-test history)
+disk-detail DEVICE:
+    sudo smartctl -x {{quote(DEVICE)}}
+
 # Run BTRFS scrub (data integrity check)
 scrub PATH="/":
     sudo btrfs-manage scrub {{PATH}}

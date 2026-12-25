@@ -100,8 +100,9 @@ by the tool. Put MODEL first.
   downloads. Fetch a model once with `just llama-fetch MODEL` (or `just llama-start MODEL`); llm-bench also runs the pin check (docs/LOCAL-LLM.md#model-integrity-and-sandboxing). A
   `.gguf` path also works in place of a catalogue key, including one under
   /home (the service sees /home read-only).
-- **Where it runs.** The cache belongs to llama-swap's dynamic user, so the
-  run asks for sudo and starts a transient service: `compute.slice` (the
+- **Where it runs.** The cache belongs to the `llm-models` user and is not
+  world-readable, so the run asks for sudo to start a transient service as
+  you, with the cache's group (never as root): `compute.slice` (the
   slice llama-swap and nix-daemon share, 22G ceiling), llama-swap's own
   `MemoryHigh`/`MemoryMax` (18G/20G) and no swap, CPU/IO weight 25,
   `ProtectSystem=strict`, `PrivateNetwork`. A benchmark therefore cannot

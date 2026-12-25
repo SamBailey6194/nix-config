@@ -319,6 +319,32 @@ class BenchTests(unittest.TestCase):
         self.assertIn('n/a', text)
         self.assertEqual(stats.pick(run['results'], 'tg'), '50.0')
 
+    def test_render_bench_shows_nkvo_and_every_swept_flag(self):
+        base = {'n_prompt': 0, 'n_gen': 16, 'n_gpu_layers': 99, 'n_cpu_moe': 24, 'flash_attn': 1,
+                'type_k': 'q8_0', 'type_v': 'q8_0', 'n_batch': 2048, 'n_ubatch': 512, 'n_threads': 8,
+                'poll': 50, 'lazy_mode': 'auto', 'test_time': 'x', 'stddev_ts': 0.0}
+        results = [dict(base, no_kv_offload=False, lazy_mode='on', avg_ts=40.0, test_time='a'),
+                   dict(base, no_kv_offload=True, lazy_mode='off', avg_ts=9.0, test_time='b')]
+        run = {'model': 'm', 'flags': [], 'results': results, 'sensors': {}}
+        header = stats.render_bench(run).splitlines()[3].split()
+        self.assertEqual(header, ['test', 'ngl', 'ncmoe', 'fa', 'nkvo', 'ctk/ctv', 'b/ub', 't', 'lzm', 'tokens/s'])
+        rows = stats.render_bench(run).splitlines()[5:7]
+        self.assertEqual([row.split()[4] for row in rows], ['0', '1'])
+        self.assertEqual([row.split()[8] for row in rows], ['on', 'off'])
+        # Constant parameters (poll) and the test timestamp never get a column.
+        self.assertNotIn('poll', header)
+
+    def test_compare_shows_best_not_mean_and_deepest_depth(self):
+        results = [{'n_prompt': 512, 'n_gen': 0, 'n_depth': 0, 'avg_ts': 100.0},
+                   {'n_prompt': 512, 'n_gen': 0, 'n_depth': 0, 'avg_ts': 400.0},
+                   {'n_prompt': 512, 'n_gen': 0, 'n_depth': 32768, 'avg_ts': 350.0},
+                   {'n_prompt': 0, 'n_gen': 128, 'n_depth': 0, 'avg_ts': 9.0},
+                   {'n_prompt': 0, 'n_gen': 128, 'n_depth': 0, 'avg_ts': 44.0},
+                   {'n_prompt': 0, 'n_gen': 128, 'n_depth': 32768, 'avg_ts': 40.0}]
+        run = {'timestamp': 't', 'model': 'm', 'results': results, 'sensors': {}, 'user_flags': ['-nkvo', '0,1']}
+        row = stats.runs_table([run]).splitlines()[2].split()
+        self.assertEqual(row[2:7], ['400.0', '44.0', 'd32768', '350.0', '40.0'])
+
 
 if __name__ == '__main__':
     unittest.main()

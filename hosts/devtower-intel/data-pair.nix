@@ -250,17 +250,20 @@ in
     })
 
     # ── health: both drives, as each is converted ────────────────────────
-    # Nothing else in the repository configures smartd. Only the listed drives
-    # (autodetect off); smartd fails visibly if one is missing at start.
+    # modules/storage/disk-health.nix runs smartd on every drive (DEVICESCAN);
+    # these explicit entries give the spinning pair stricter options, and
+    # DEVICESCAN skips drives already listed. smartd fails visibly if a listed
+    # drive is missing at start.
+    # -o on -S on: ATA automatic offline testing and attribute autosave.
+    # -I 190 -I 194: no log line for every one-degree change; -W covers heat.
     # -n standby,q: never spin a sleeping drive up just to poll it.
     # Short self-test daily at 02:00, long (several hours) monthly on the 1st.
     (lib.mkIf (dataOn || mirrorOn) {
       services.smartd = {
         enable = true;
-        autodetect = lib.mkDefault false;
         devices = map (name: {
           device = "/dev/disk/by-id/${pair.${name}.byId}";
-          options = "-a -o on -S on -n standby,q -s (S/../.././02|L/../01/./03) -W 4,45,55";
+          options = "-a -o on -S on -I 190 -I 194 -n standby,q -s (S/../.././02|L/../01/./03) -W 4,45,55";
         }) (builtins.filter converted [ "data" "mirror" ]);
       };
     })

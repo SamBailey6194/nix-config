@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+import re
 import shlex
 import unittest
 from unittest.mock import patch
@@ -49,9 +50,28 @@ class LocalModelControlTests(unittest.TestCase):
                 control.select_model(self.base, 'first', [flag])
 
     def test_pinned_template_and_files_cannot_be_overridden(self):
-        for flag in ['--chat-template-file', '--chat-template', '--mmproj', '--model-draft', '--model-url']:
+        for flag in ['--chat-template-file', '--chat-template', '--mmproj', '--model-draft', '--model-url',
+                     '-hff', '-hfr', '--mmproj-auto', '--spec-draft-model', '--lora', '--lora-scaled',
+                     '--control-vector', '--override-kv', '--tools', '--agent', '-ag', '--media-path',
+                     '--path', '--slot-save-path', '--hf-file=x.gguf']:
             with self.subTest(flag=flag), self.assertRaises(ValueError):
                 control.select_model(self.base, 'first', [flag, '/tmp/x'])
+
+    def test_tuning_flags_and_negative_values_are_allowed(self):
+        flags = ['--threads', '8', '-ub', '512', '--kv-offload', '--seed', '-1', '--temp', '0.7',
+                 '--n-cpu-moe=28', '-ot', 'exps=CPU']
+        cmd = control.select_model(self.base, 'first', flags)['models']['first']['cmd']
+        self.assertTrue(cmd.endswith(shlex.join(flags)))
+
+    def test_every_tuning_flag_exists_in_llama_server(self):
+        # Guards the allow-list against typos; the pinned build's help text.
+        import shutil
+        import subprocess
+        if not shutil.which('llama-server'):
+            self.skipTest('llama-server not installed')
+        help_text = subprocess.run(['llama-server', '--help'], capture_output=True, text=True).stdout
+        known = set(re.findall(r'(?:^|[ ,])(-{1,2}[A-Za-z][A-Za-z0-9-]*)', help_text, re.M))
+        self.assertEqual(sorted(control.TUNING - known), [])
 
     def test_unknown_model_is_rejected(self):
         with self.assertRaises(ValueError):

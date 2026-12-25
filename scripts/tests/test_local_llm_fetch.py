@@ -100,12 +100,39 @@ class LocalModelFetchTests(unittest.TestCase):
         self.assertEqual(opener.calls, [])
         self.assertTrue(any('already cached' in line for line in logs))
 
+    def test_existing_blob_is_hashed_once_before_it_counts(self):
+        sha = self.entry['files']['model-Q4.gguf']['sha256']
+        blob = self.base / 'blobs' / sha
+        blob.parent.mkdir(parents=True)
+        blob.write_bytes(self.data)  # e.g. moved in by hand: right name and size, never hashed here
+        opener, logs = self.run_fetch()
+        self.assertEqual(opener.calls, [])
+        self.assertIn('m: model-Q4.gguf sha256 verified', logs)
+        self.assertTrue((self.base / 'verified' / sha).is_file())
+        _, logs = self.run_fetch()
+        self.assertTrue(any('already cached and verified' in line for line in logs))
+
+    def test_existing_blob_with_wrong_contents_is_replaced(self):
+        sha = self.entry['files']['model-Q4.gguf']['sha256']
+        blob = self.base / 'blobs' / sha
+        blob.parent.mkdir(parents=True)
+        blob.write_bytes(self.data[:-1] + b'\1')  # same size, tampered
+        opener, _ = self.run_fetch()
+        self.assertEqual(opener.calls, [self.url])
+        self.assertEqual(blob.read_bytes(), self.data)
+
+    def test_run_refuses_a_blob_never_hashed(self):
+        self.run_fetch()
+        (self.base / 'verified' / self.entry['files']['model-Q4.gguf']['sha256']).unlink()
+        self.assertIn('model-Q4.gguf: never hashed by local-llm-fetch', fetch.resolve(self.root, 'm', self.entry))
+
     def test_hash_mismatch_leaves_nothing_behind(self):
         tampered = self.data[:-1] + b'\1'
         with self.assertRaisesRegex(fetch.PinError, 'does not match the pinned'):
             self.run_fetch(contents={self.url: tampered})
         self.assertEqual(list((self.base / 'blobs').iterdir()), [])
         self.assertFalse((self.base / 'refs' / 'main').exists())
+        self.assertFalse((self.base / 'verified').exists() and any((self.base / 'verified').iterdir()))
 
     def test_oversized_download_is_cut_off(self):
         with self.assertRaisesRegex(fetch.PinError, 'larger than the pinned'):
@@ -165,6 +192,8 @@ class LocalModelFetchTests(unittest.TestCase):
         blob.write_bytes(self.data[:-1] + b'\1')  # same size, different contents
         self.assertEqual(fetch.verify(self.root, 'm', self.entry, log=logs.append), 1)
         self.assertTrue(any('does not match' in line for line in logs))
+        # A failed re-hash withdraws the blob: the launch check refuses it.
+        self.assertTrue(any('never hashed' in p for p in fetch.resolve(self.root, 'm', self.entry)))
 
     def test_run_refuses_unfetched_model_and_execs_pinned_one(self):
         catalog = {'m': self.entry}

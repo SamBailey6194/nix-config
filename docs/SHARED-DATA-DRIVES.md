@@ -585,11 +585,11 @@ the Seagate being both `dataDrives.archive` (LUKS) and `dataPair.mirror`.
   random delay, and `Persistent=true`, so a day spent in Windows or switched
   off is caught up at the next boot. Run it by hand with
   `sudo systemctl start data-mirror`; read it with `journalctl -u data-mirror`.
-- **Health:** smartd, which nothing else in the repository configures, on the
-  switched-on drives only (by `byId`): short self-test daily at 02:00, long
-  test monthly on the 1st at 03:00, temperature warnings at 45 and 55°C, and
-  never spinning up a sleeping drive just to poll it. smartd exits if a listed
-  drive is missing. Failures of the mirror job and smartd show in
+- **Health:** smartd watches every drive ([DISK-HEALTH.md](DISK-HEALTH.md));
+  the switched-on pair get their own stricter entries (by `byId`): short
+  self-test daily at 02:00, long test monthly on the 1st at 03:00, a journal
+  note at 45°C and an alert at 55°C, and never spinning up a sleeping drive
+  just to poll it. smartd exits if a listed drive is missing. Failures of the mirror job and smartd show in
   `systemctl --failed`.
 - **Git identity by area** for any repo kept on the drive (working repos
   live in `~/Repos`, see

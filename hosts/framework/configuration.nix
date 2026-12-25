@@ -9,6 +9,7 @@
     ../../modules/core/base-configuration.nix
     ../../modules/core/common.nix
     ../../modules/core/nix-settings.nix
+    ../../modules/storage/disk-health.nix  # smartd on every drive, smartctl/nvme, just disk-health
 
     # Secrets management
     ../../modules/core/secrets-laptop.nix

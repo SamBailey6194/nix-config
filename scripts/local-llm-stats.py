@@ -12,6 +12,7 @@ llama-swap serves with, on the GGUF llama-swap downloaded.
 """
 import argparse
 from datetime import datetime, timezone
+import getpass
 import json
 import math
 import os
@@ -659,16 +660,53 @@ def test_name(result):
     return name + (f' @ d{depth}' if depth else '')
 
 
+# Always shown: the placement, attention, cache, batch and thread settings
+# tuned most often. nkvo (KV cache in host RAM) is among them because it is
+# the module default and the biggest single factor on this machine.
+BASE_COLUMNS = [
+    ('ngl', lambda r: r.get('n_gpu_layers')),
+    ('ncmoe', lambda r: r.get('n_cpu_moe')),
+    ('fa', lambda r: r.get('flash_attn')),
+    ('nkvo', lambda r: int(bool(r.get('no_kv_offload')))),
+    ('ctk/ctv', lambda r: f'{r.get("type_k")}/{r.get("type_v")}'),
+    ('b/ub', lambda r: f'{r.get("n_batch")}/{r.get("n_ubatch")}'),
+    ('t', lambda r: r.get('n_threads')),
+]
+BASE_KEYS = {'n_gpu_layers', 'n_cpu_moe', 'flash_attn', 'no_kv_offload', 'type_k', 'type_v',
+             'n_batch', 'n_ubatch', 'n_threads'}
+# Any other llama-bench parameter gets a column when it varies within a run
+# (a swept flag); these are its usual flag names. Unknown varying fields are
+# shown under their JSON name.
+SWEPT_LABELS = {
+    'fit_target': 'fitt', 'fit_min_ctx': 'fitc', 'split_mode': 'sm', 'tensor_split': 'ts',
+    'tensor_buft_overrides': 'ot', 'main_gpu': 'mg', 'devices': 'dev', 'cpu_mask': 'C',
+    'cpu_strict': 'cpu-strict', 'poll': 'poll', 'no_op_offload': 'nopo', 'no_host': 'no-host',
+    'repack': 'rp', 'load_mode': 'lm', 'lazy_mode': 'lzm', 'embeddings': 'embd',
+}
+# Results, identity and the test shape (already in the test name): never columns.
+NOT_PARAMETERS = {'avg_ns', 'avg_ts', 'stddev_ns', 'stddev_ts', 'samples_ns', 'samples_ts', 'test_time',
+                  'n_prompt', 'n_gen', 'n_depth', 'build_commit', 'build_number', 'cpu_info', 'gpu_info',
+                  'backends', 'model_filename', 'model_type', 'model_size', 'model_n_params'}
+
+
+def swept_columns(results):
+    """(label, getter) for each parameter outside BASE_COLUMNS that differs between results."""
+    keys = sorted({key for result in results for key in result} - BASE_KEYS - NOT_PARAMETERS)
+    columns = []
+    for key in keys:
+        if len({json.dumps(result.get(key), sort_keys=True) for result in results}) > 1:
+            columns.append((SWEPT_LABELS.get(key, key), lambda r, key=key: r.get(key)))
+    return columns
+
+
 def render_bench(run):
     lines = [f'{run["model"]}  ({run.get("model_file", "")})',
              f'llama.cpp {run.get("build", "unknown build")}   flags: {shlex.join(run["flags"])}', '']
-    rows = []
-    for result in run['results']:
-        rows.append([test_name(result), result.get('n_gpu_layers'), result.get('n_cpu_moe'),
-                     result.get('flash_attn'), f'{result.get("type_k")}/{result.get("type_v")}',
-                     f'{result.get("n_batch")}/{result.get("n_ubatch")}', result.get('n_threads'),
-                     f'{result.get("avg_ts", 0):.2f} ± {result.get("stddev_ts", 0):.2f}'])
-    lines.append(table(['test', 'ngl', 'ncmoe', 'fa', 'ctk/ctv', 'b/ub', 't', 'tokens/s'], rows)
+    results = run['results']
+    columns = BASE_COLUMNS + swept_columns(results)
+    rows = [[test_name(result)] + [getter(result) for _, getter in columns]
+            + [f'{result.get("avg_ts", 0):.2f} ± {result.get("stddev_ts", 0):.2f}'] for result in results]
+    lines.append(table(['test'] + [label for label, _ in columns] + ['tokens/s'], rows)
                  if rows else 'No results (llama-bench failed; see its output above).')
     sensors = run.get('sensors') or {}
 
@@ -694,19 +732,35 @@ def all_runs():
     return [json.loads(path.read_text()) for path in sorted(root.glob('*.json'))]
 
 
-def pick(results, kind):
-    """Mean tokens/s of the prompt-only (pp) or generation-only (tg) tests."""
-    values = [r['avg_ts'] for r in results
-              if (kind == 'pp' and r.get('n_prompt') and not r.get('n_gen'))
-              or (kind == 'tg' and r.get('n_gen') and not r.get('n_prompt'))]
-    return fmt_rate(mean(values))
+def of_kind(results, kind):
+    return [r for r in results
+            if (kind == 'pp' and r.get('n_prompt') and not r.get('n_gen'))
+            or (kind == 'tg' and r.get('n_gen') and not r.get('n_prompt'))]
+
+
+def pick(results, kind, depth=None):
+    """Best tokens/s of the prompt-only (pp) or generation-only (tg) tests, at one depth if given.
+
+    A sweep's mean mixes good and bad settings, so the best is what a run
+    can offer; `just llm-bench` on its own shows every combination.
+    """
+    values = [r['avg_ts'] for r in of_kind(results, kind)
+              if depth is None or (r.get('n_depth') or 0) == depth]
+    return fmt_rate(max(values) if values else None)
 
 
 def runs_table(runs):
-    rows = [[run['timestamp'], run['model'], pick(run['results'], 'pp'), pick(run['results'], 'tg'),
-             'n/a' if (run.get('sensors') or {}).get('gpu_temp_peak') is None else f'{run["sensors"]["gpu_temp_peak"]:.0f}',
-             shlex.join(run['user_flags']) or '(defaults)'] for run in runs]
-    return table(['run', 'model', 'pp t/s', 'tg t/s', 'GPU °C', 'flags'], rows)
+    rows = []
+    for run in runs:
+        results = run['results']
+        depth = max((r.get('n_depth') or 0 for r in results), default=0)
+        rows.append([run['timestamp'], run['model'], pick(results, 'pp', 0), pick(results, 'tg', 0),
+                     f'd{depth}' if depth else '-',
+                     pick(results, 'pp', depth) if depth else '-', pick(results, 'tg', depth) if depth else '-',
+                     'n/a' if (run.get('sensors') or {}).get('gpu_temp_peak') is None
+                     else f'{run["sensors"]["gpu_temp_peak"]:.0f}',
+                     shlex.join(run['user_flags']) or '(defaults)'])
+    return table(['run', 'model', 'best pp', 'best tg', 'deepest', 'pp there', 'tg there', 'GPU °C', 'flags'], rows)
 
 
 def cmd_bench(argv):
@@ -774,8 +828,8 @@ def cmd_bench(argv):
         pin_check = [control['fetchBinary'], 'run', key, '--']
     unit = f'llm-bench-{datetime.now().strftime("%Y%m%d-%H%M%S")}'
     # A transient system service in compute.slice, under llama-swap's own
-    # memory limits: the model cache is only readable by llama-swap's dynamic
-    # user (or root), and the slice keeps a benchmark from starving the
+    # memory limits, as the calling user with the model cache's group (the
+    # cache is not world-readable); the slice keeps a benchmark from starving the
     # desktop exactly as inference cannot. ProtectSystem=strict and
     # PrivateNetwork make it read-only and offline. ProtectHome=read-only,
     # not yes: a .gguf path given on the command line may live under /home.
@@ -788,6 +842,10 @@ def cmd_bench(argv):
                '--property=ProtectSystem=strict', '--property=ProtectHome=read-only',
                '--property=PrivateTmp=yes', '--property=PrivateNetwork=yes',
                '--property=NoNewPrivileges=yes',
+               # Never root: the calling user, reading the model cache through
+               # its group (the cache's owner is the only one who can change it).
+               f'--uid={getpass.getuser()}',
+               f'--property=SupplementaryGroups={control.get("modelGroup", "llm-models")}',
                f'--setenv=LLAMA_CACHE={control.get("llamaCache", "/var/cache/llama-swap/huggingface/hub")}',
                '--', *pin_check, binary, *model_args, *flags]
     if skipped:

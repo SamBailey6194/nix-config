@@ -18,6 +18,7 @@
     ../../modules/core/base-configuration.nix
     ../../modules/core/common.nix
     ../../modules/core/nix-settings.nix
+    ../../modules/storage/disk-health.nix  # smartd on every drive, smartctl/nvme, just disk-health
 
     # Secrets management (agenix decrypts at boot)
     # TODO: Uncomment once devtower is installed — needs its host key in

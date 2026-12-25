@@ -129,8 +129,9 @@ model, including with an older installed catalogue.
 
 Extra flags are passed literally, including quoted values, and appended to that
 model's default command. Thread counts, batch sizes, GPU layers and cache types
-can be tuned. Model identity, host/port, one slot, native context, the pinned
-chat template and the set of files loaded (no `--mmproj`, draft model or URL) are managed
+can be tuned (an allow-list: see [Model integrity and sandboxing](#model-integrity-and-sandboxing)).
+Model identity, host/port, one slot, native context, the pinned chat template
+and the set of files loaded are managed
 so those flags cannot silently break the OpenCode route or lower its advertised
 context. Credentials must use runtime environment/config files rather than flags.
 Use `just llama-flags` for the pinned build's supported tuning options.
@@ -170,20 +171,22 @@ access. Hugging Face's malware scan skips files over 2GB. The defences here:
 | Layer | What it does |
 |-------|--------------|
 | Pins | Each catalogue entry (`modules/software/local-llm-models.nix`) pins a Hugging Face `revision`, the `sha256` and `size` of every file it loads (all split parts) and a reviewed `chatTemplate` |
-| Fetch | `local-llm-fetch@<model>.service` is the only path into the cache: llama-swap's dynamic user, network but no devices, home or capabilities, 2G memory. It downloads at the pinned revision, hashes while writing, refuses a size or hash mismatch (nothing is kept), then links the blob into llama.cpp's cache layout and sets `refs/main` |
-| Launch check | llama-swap starts llama-server through `local-llm-fetch run MODEL --`: every file must resolve to the blob named by its pinned sha256 with the pinned size, or the model does not start. `llm-bench` runs the same check |
+| Cache owner | `/var/cache/local-llm-models`, owned by the `llm-models` system user. Only the fetch and verify units run as it; llama-swap and `llm-bench` read the cache through its group (directories 0750, blobs 0444) and cannot change a file, so a compromised llama-server cannot swap a model under the pin check |
+| Fetch | `local-llm-fetch@<model>.service` is the only path into the cache: `llm-models`, network but no devices, home or capabilities, 2G memory. It downloads at the pinned revision, hashes while writing, refuses a size or hash mismatch (nothing is kept), then links the blob into llama.cpp's cache layout, sets `refs/main` and records the hash (`verified/<sha256>`). A blob already present but never hashed by it is hashed first |
+| Launch check | llama-swap starts llama-server through `local-llm-fetch run MODEL --`: every file must resolve to the blob named by its pinned sha256, with the pinned size and a recorded hash, or the model does not start. `llm-bench` runs the same check, then llama-bench as the calling user (never root) with the cache's group |
+| Runtime tuning | `just llama-start MODEL FLAGS` accepts an allow-list (threads, batching, placement, cache types, sampling, reasoning options); anything that could load another file (`-hff`, `--lora`, `--mmproj*`, draft models, `--override-kv`), enable llama-server's file and shell tools (`--tools`, `--agent`) or change the template is refused |
 | Templates | `--chat-template-file config/llm-templates/<model>.jinja` replaces the embedded template; `fetch` reports whether the downloaded GGUF's own template matches |
 | Offline server | llama-swap: loopback only (`IPAddressDeny=any`, `IPAddressAllow=localhost`), llama-server `--offline --no-mmproj`; already DynamicUser, `ProtectSystem=strict`, `ProtectHome`, no capabilities, syscall filter, `MemoryDenyWriteExecute` |
-| Verify | `just llama-verify [MODEL]` re-hashes cached blobs offline (`local-llm-verify@.service`, no network) |
+| Verify | `just llama-verify [MODEL]` re-hashes cached blobs offline (`local-llm-verify@.service`, no network); a mismatch withdraws the recorded hash, so the launch check refuses the model until it is fetched again |
 
 Not `ProtectClock` or `PrivateDevices` on llama-swap: either installs a device
 allow list, which would cut llama-server off from `/dev/nvidia*`.
 
-**After this change**, models cached by older builds (llama.cpp's own
-downloads) are not trusted until fetched once: `just llama-fetch MODEL`
-re-links an existing blob with the pinned hash without downloading it
-again, but on-demand loading through `llama-auto` refuses the model until then.
-`just llama-verify` re-hashes them.
+**Moving to the separate cache** (December 2026): models fetched before it
+sit in llama-swap's old cache, `/var/cache/private/llama-swap`, which nothing
+reads any more. Fetch each model again (`just llama-fetch MODEL`; Qwen3.6 is
+17.7GB, about five minutes), then remove the old copy:
+`sudo rm -rf --one-file-system /var/cache/private/llama-swap/huggingface`.
 
 ### Adding or updating a model
 

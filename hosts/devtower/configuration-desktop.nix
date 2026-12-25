@@ -11,6 +11,7 @@
 
     # Core modules
     ../../modules/core/nix-settings.nix
+    ../../modules/storage/disk-health.nix  # smartd on every drive, smartctl/nvme, just disk-health
     ../../modules/hardware/amd-desktop.nix
     ../../modules/users/devtower.nix
 

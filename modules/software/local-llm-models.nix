@@ -47,6 +47,13 @@
     aliases = [ "unsloth/Qwen3.6-35B-A3B-GGUF:UD-IQ4_XS" ];
     # Leave GPU layers and tensor placement unset: either override disables
     # llama.cpp's --fit, which must account for the desktop's VRAM usage.
+    # Tuned with llm-bench 2026-12-24/25 (docs/LOCAL-LLM-METRICS.md). KV cache
+    # on the GPU (--kv-offload undoes the module's --no-kv-offload) and a
+    # 512-token micro-batch; the module's 8 threads stay (16 cut decode by a
+    # third). With --fit at the full 262k context and the 2GiB desktop margin:
+    # prefill 327 / decode 34 t/s empty, 289 / 31 at 32k, against 128 / 13
+    # empty with the module defaults (decode ~9 at 32k with a host KV cache).
+    extraArgs = [ "--kv-offload" "--batch-size" "2048" "--ubatch-size" "512" ];
     revision = "a483e9e6cbd595906af30beda3187c2663a1118c";
     files = {
       "Qwen3.6-35B-A3B-UD-IQ4_XS.gguf" = {

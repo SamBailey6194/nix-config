@@ -125,20 +125,31 @@ let
 
   localLlmFetch = pkgs.callPackage ../../pkgs/local-llm-fetch.nix { };
 
+  # The model cache. Owned by llm-models, the user only the fetch and verify
+  # units run as; llama-swap and llm-bench read it through the group and
+  # cannot change it, so a compromised llama-server cannot swap a model file
+  # under the pin check. llama.cpp's Hugging Face layout (LLAMA_CACHE).
+  modelUser = "llm-models";
+  modelCacheRoot = "/var/cache/local-llm-models";
+  modelCache = "${modelCacheRoot}/huggingface/hub";
+
   # Shared sandbox for the fetch and verify template units. "all" as the
   # instance verifies every fetched model.
   fetchUnit = { description, command, network }: {
     inherit description;
     after = lib.optional network "network-online.target";
     wants = lib.optional network "network-online.target";
-    environment.LLAMA_CACHE = config.systemd.services.llama-swap.environment.LLAMA_CACHE;
+    environment.LLAMA_CACHE = modelCache;
     serviceConfig = {
       Type = "oneshot";
       # %I: the unescaped instance (systemd-escape turns "-" into \x2d).
       ExecStart = "${lib.getExe localLlmFetch} ${command} %I";
-      DynamicUser = true;
-      User = "llama-swap";
-      CacheDirectory = "llama-swap";
+      User = modelUser;
+      Group = modelUser;
+      CacheDirectory = "local-llm-models";
+      # Group-readable for llama-swap and llm-bench (SupplementaryGroups), not
+      # writable: directories 0750, files 0640, blobs 0444.
+      CacheDirectoryMode = "0750";
       Slice = "compute.slice";
       CPUWeight = 25;
       IOWeight = 25;
@@ -146,7 +157,7 @@ let
       # this cap rather than counted against the slice's model budget.
       MemoryMax = "2G";
       MemorySwapMax = "0";
-      UMask = "0077";
+      UMask = "0027";
       CapabilityBoundingSet = "";
       NoNewPrivileges = true;
       ProtectSystem = "strict";
@@ -357,7 +368,10 @@ in
         llamaBench = "${cfg.package}/bin/llama-bench";
         # Pin check run before llama-bench and llama-server (scripts/local-llm-fetch.py).
         fetchBinary = lib.getExe localLlmFetch;
-        llamaCache = config.systemd.services.llama-swap.environment.LLAMA_CACHE;
+        llamaCache = modelCache;
+        # llm-bench runs llama-bench as the calling user with this group: it
+        # reads the cache, never as root.
+        modelGroup = modelUser;
         memoryHigh = cfg.memoryHigh;
         memoryMax = cfg.memoryMax;
       };
@@ -417,6 +431,8 @@ in
     };
 
     systemd.services.llama-swap = lib.mkIf cfg.serverEnable {
+      # Models come from the pinned cache, not llama-swap's own (nixpkgs) one.
+      environment.LLAMA_CACHE = lib.mkForce modelCache;
       serviceConfig = {
         MemoryHigh = cfg.memoryHigh;
         MemoryMax = cfg.memoryMax;
@@ -426,6 +442,11 @@ in
         Restart = lib.mkForce "no";
         CPUWeight = 25;
         IOWeight = 25;
+        # Reads the model cache through the group, read-only (ProtectSystem=
+        # strict already, made explicit): it cannot alter a pinned blob.
+        SupplementaryGroups = [ modelUser ];
+        # "-": the directory only exists after the first fetch.
+        ReadOnlyPaths = [ "-${modelCacheRoot}" ];
         # Loopback only: OpenCode reaches it on 127.0.0.1, and llama-server
         # runs --offline. A compromised model loader cannot call out.
         IPAddressDeny = "any";
@@ -439,9 +460,15 @@ in
       };
     };
 
+    users.users.${modelUser} = lib.mkIf cfg.serverEnable {
+      isSystemUser = true;
+      group = modelUser;
+      description = "Owner of the pinned local model cache";
+    };
+    users.groups.${modelUser} = lib.mkIf cfg.serverEnable { };
+
     # The only way models enter the cache: one oneshot per model, as
-    # llama-swap's dynamic user (same name, so the same cache owner), with
-    # network access but nothing else. `just llama-fetch MODEL`.
+    # llm-models, with network access but nothing else. `just llama-fetch MODEL`.
     systemd.services."local-llm-fetch@" = lib.mkIf cfg.serverEnable (fetchUnit {
       description = "Fetch and verify local model %i";
       command = "fetch";

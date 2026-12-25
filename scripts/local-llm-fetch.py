@@ -6,6 +6,12 @@ The model cache uses llama.cpp's Hugging Face layout (LLAMA_CACHE):
     models--<org>--<repo>/blobs/<sha256>             file contents
     models--<org>--<repo>/snapshots/<revision>/<path> relative symlink to the blob
     models--<org>--<repo>/refs/main                  revision llama.cpp --offline uses
+    models--<org>--<repo>/verified/<sha256>          this tool hashed the blob (llama.cpp ignores it)
+
+The cache is owned by the llm-models user, which only local-llm-fetch@ and
+local-llm-verify@ run as; llama-swap and llm-bench read it through the group
+and cannot change it. A blob counts as verified only once this tool has hashed
+it, whether it downloaded it or found it already there.
 
 Only `fetch` touches the network, and only inside local-llm-fetch@.service.
 llama-swap runs offline behind `run`, which refuses to start llama-server
@@ -108,7 +114,19 @@ def resolve(root, key, entry):
             problems.append(f'{path}: resolves to {target}, not blob {pin["sha256"][:12]}')
         elif target.stat().st_size != pin['size']:
             problems.append(f'{path}: size {target.stat().st_size}, pinned {pin["size"]}')
+        elif not marker(base, pin['sha256']).is_file():
+            problems.append(f'{path}: never hashed by local-llm-fetch')
     return problems
+
+
+def marker(base, sha256):
+    return base / 'verified' / sha256
+
+
+def mark_verified(base, sha256):
+    path = marker(base, sha256)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(sha256 + '\n')
 
 
 def hash_file(path, progress=None):
@@ -179,15 +197,30 @@ def fetch(root, key, entry, opener=urllib.request.urlopen, log=print):
     (base / 'blobs').mkdir(parents=True, exist_ok=True)
     for path, pin in files.items():
         blob = base / 'blobs' / pin['sha256']
-        if blob.is_file() and not blob.is_symlink() and blob.stat().st_size == pin['size']:
-            log(f'{key}: {path} already cached ({pin["sha256"][:12]})')
-        else:
+        cached = blob.is_file() and not blob.is_symlink() and blob.stat().st_size == pin['size']
+        if cached and marker(base, pin['sha256']).is_file():
+            log(f'{key}: {path} already cached and verified ({pin["sha256"][:12]})')
+        elif cached:
+            # Present but never hashed here (an older llama.cpp download, or
+            # moved in by hand): hash it before anything may load it.
+            log(f'{key}: {path} cached but not yet verified; hashing')
+            actual = hash_file(blob)
+            if actual == pin['sha256']:
+                mark_verified(base, pin['sha256'])
+                log(f'{key}: {path} sha256 verified')
+            else:
+                log(f'{key}: {path}: sha256 {actual} does not match; downloading again')
+                cached = False
+        if not cached:
+            marker(base, pin['sha256']).unlink(missing_ok=True)
             if blob.exists() or blob.is_symlink():
-                log(f'{key}: {path}: cached blob has the wrong size; downloading again')
+                if blob.is_file() and not blob.is_symlink() and blob.stat().st_size != pin['size']:
+                    log(f'{key}: {path}: cached blob has the wrong size; downloading again')
                 blob.unlink()
             url = f'{ENDPOINT}/{entry["repo"]}/resolve/{revision}/{path}'
             log(f'{key}: downloading {path} ({pin["size"] / 1024 ** 3:.2f} GiB) at {revision[:12]}')
             download(url, blob, pin, opener=opener, log=log)
+            mark_verified(base, pin['sha256'])
             log(f'{key}: {path} sha256 verified')
         link_snapshot(base, revision, path, pin['sha256'])
     atomic_write(base / 'refs' / 'main', revision)
@@ -206,6 +239,9 @@ def verify(root, key, entry, log=print):
         actual = hash_file(blob)
         if actual != pin['sha256']:
             problems.append(f'{path}: sha256 {actual} does not match the pinned {pin["sha256"]}')
+            marker(base, pin['sha256']).unlink(missing_ok=True)
+        else:
+            mark_verified(base, pin['sha256'])
     for problem in problems:
         log(f'{key}: {problem}')
     if not problems:

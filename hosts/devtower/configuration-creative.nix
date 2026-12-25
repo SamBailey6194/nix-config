@@ -12,6 +12,7 @@
 
     # Core modules
     ../../modules/core/nix-settings.nix
+    ../../modules/storage/disk-health.nix  # smartd on every drive, smartctl/nvme, just disk-health
     ../../modules/hardware/amd-desktop.nix
     ../../modules/hardware/go-xlr.nix  # Go XLR audio interface
     ../../modules/users/devtower.nix

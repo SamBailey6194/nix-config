@@ -4,6 +4,7 @@ import argparse
 import copy
 import json
 import os
+import re
 from pathlib import Path
 import shlex
 import subprocess
@@ -19,22 +20,46 @@ RUNTIME = Path('/run/local-llm')
 DROPIN = Path('/run/systemd/system/llama-swap.service.d/50-local-model.conf')
 # Preserve the registered model, full context and loopback/OpenCode routing.
 # Credentials belong in runtime environment files, not CLI flags/config output.
-FIXED = {'--host', '--port', '--alias', '-a', '--model', '-m', '--hf-repo',
-         '--hf-file', '-hf', '--hf-token', '-hft', '--api-key', '--api-key-file',
-         '--ctx-size', '-c', '--fit-ctx', '--parallel', '-np',
-         # Pinned and reviewed: the chat template, and no files beyond the
-         # catalogue's hash-checked ones (projectors, draft models, URLs).
-         '--chat-template', '--chat-template-file', '--model-url', '-mu',
-         '--mmproj', '-mm', '--mmproj-url', '-mmu', '--model-draft', '-md',
-         '--hf-repo-draft', '-hfd', '-hfrd', '--spec-draft-hf', '--ple', '--shard'}
+FIXED = {'--host', '--port', '--alias', '-a', '--model', '-m', '--hf-repo', '-hfr',
+         '--hf-file', '-hff', '-hf', '--hf-token', '-hft', '--api-key', '--api-key-file',
+         '--ctx-size', '-c', '--fit-ctx', '-fitc', '--parallel', '-np',
+         '--chat-template', '--chat-template-file', '--offline', '--no-mmproj', '--mmproj-auto'}
+# Runtime tuning is an allow-list: anything else could load an unpinned file
+# (--lora, --control-vector, -hff, --mmproj*, draft models, --override-kv),
+# turn on llama-server's built-in file and shell tools (--tools, --agent), or
+# write outside the sandbox's intent (--slot-save-path). Placement, threads,
+# batching, cache types and sampling defaults only change how the pinned model
+# runs. Checked against llama-server --help for the pinned build.
+TUNING = {
+    '-t', '--threads', '-tb', '--threads-batch', '-C', '--cpu-mask', '--numa', '--prio', '--poll',
+    '-b', '--batch-size', '-ub', '--ubatch-size', '-cb', '--cont-batching', '--no-warmup',
+    '-ngl', '--n-gpu-layers', '--gpu-layers', '-ot', '--override-tensor', '-ncmoe', '--n-cpu-moe',
+    '-cmoe', '--cpu-moe', '-sm', '--split-mode', '-ts', '--tensor-split', '-mg', '--main-gpu',
+    '-dev', '--device', '-fit', '--fit', '-fitt', '--fit-target', '-lm', '--load-mode',
+    '-lzm', '--lazy-mode', '--no-op-offload', '--swa-full', '-cram', '--cache-ram',
+    '-ctk', '--cache-type-k', '-ctv', '--cache-type-v', '-fa', '--flash-attn',
+    '-kvo', '--kv-offload', '-nkvo', '--no-kv-offload',
+    '--temp', '--top-k', '--top-p', '--min-p', '--repeat-penalty', '--repeat-last-n',
+    '--presence-penalty', '--frequency-penalty', '-s', '--seed', '-n', '--n-predict',
+    '-rea', '--reasoning', '--reasoning-budget', '--reasoning-effort', '--reasoning-format',
+    '--chat-template-kwargs',
+}
+NUMBER = re.compile(r'^-\d+(\.\d+)?$')
 
 
 def select_model(base, model, flags):
     if model not in base['settings']['models']:
         raise ValueError(f'Unknown model: {model}. Run just llama-models.')
     for arg in flags:
-        if arg.split('=', 1)[0] in FIXED:
-            raise ValueError(f'{arg.split("=", 1)[0]} is managed: keep full context, one slot and the OpenCode endpoint')
+        key = arg.split('=', 1)[0]
+        if not arg.startswith('-') or NUMBER.match(arg):
+            continue  # a value (negative numbers included)
+        if key in FIXED:
+            raise ValueError(f'{key} is managed: keep the pinned model, template, full context, one slot '
+                             'and the OpenCode endpoint')
+        if key not in TUNING:
+            raise ValueError(f'{key} is not an allowed tuning flag (placement, threads, batching, cache types, '
+                             'sampling); see TUNING in scripts/local-llm-control.py')
     settings = copy.deepcopy(base['settings'])
     selected = settings['models'][model]
     # Older installed catalogues capped HTTP admission at one as well as
