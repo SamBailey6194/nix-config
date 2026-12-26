@@ -142,6 +142,20 @@ class Installer:
             "}",
         ])
 
+    def ventoy_stanza(self) -> str:
+        if not cfg("ventoy"):
+            return ""
+        # Ventoy's own EFI partition is labelled VTOYEFI. rEFInd skips a
+        # manual entry whose loader it cannot find, so this appears only while
+        # a Ventoy stick is plugged in.
+        return "\n".join([
+            'menuentry "Ventoy" {',
+            f"    icon {self.esp_path('theme', 'icons', 'os_ventoy.png')}",
+            "    volume VTOYEFI",
+            "    loader /EFI/BOOT/BOOTX64.EFI",
+            "}",
+        ])
+
     def install_theme(self, current: int) -> None:
         theme = cfg("themePath")
         for name in os.listdir(os.path.join(theme, "icons")):
@@ -177,7 +191,9 @@ class Installer:
             f"timeout {timeout}",
             "use_nvram false",
         ] + ([f"resolution {cfg('resolution')}"] if cfg("resolution") else []) + [
-            "scanfor manual",
+            # external: bootable USB drives while plugged in (bootloader.refind.usb)
+            "scanfor manual,external" if cfg("usbBoot") else "scanfor manual",
+        ] + (["dont_scan_volumes VTOYEFI"] if cfg("ventoy") else []) + [
             "showtools " + ", ".join(cfg("tools")),
             "hideui editor, badges",
             "icons_dir theme/icons",
@@ -190,7 +206,7 @@ class Installer:
             "selection_small theme/selection_small.png",
             "default_selection 1",
         ])
-        stanzas = [self.nixos_stanza(current, gens), self.windows_stanza()]
+        stanzas = [self.nixos_stanza(current, gens), self.windows_stanza(), self.ventoy_stanza()]
         conf = "\n\n".join([globals_] + [s for s in stanzas if s]) + "\n"
         path = os.path.join(self.dir, "refind.conf")
         owned.add(os.path.normcase(path))
@@ -216,6 +232,15 @@ class Installer:
             print(f"removing {dest} (bootloader.refind.shell is off)")
             os.remove(dest)
 
+    def install_memtest(self) -> None:
+        # The first path rEFInd's memtest tool looks for
+        dest = os.path.join(self.esp, "EFI", "tools", "memtest86.efi")
+        if cfg("memtestPath"):
+            install_file(cfg("memtestPath"), dest)
+        elif os.path.exists(dest):
+            print(f"removing {dest} (bootloader.refind.memtest is off)")
+            os.remove(dest)
+
     def remove_stale(self) -> None:
         for sub in ("kernels", "theme", "icons"):
             for root, _, files in os.walk(os.path.join(self.dir, sub)):
@@ -236,6 +261,7 @@ class Installer:
         sync_esp()  # everything the new menu needs is on disk before the binary changes
         self.install_binary()
         self.install_shell()
+        self.install_memtest()
         self.remove_stale()
 
 

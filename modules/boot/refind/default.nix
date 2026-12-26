@@ -35,6 +35,9 @@ let
     flakeRev = cfg.flakeRev.text;
     flakeRevDirty = cfg.flakeRev.dirty;
     shellPath = if cfg.shell then "${pkgs.edk2-uefi-shell}/shell.efi" else null;
+    memtestPath = if cfg.memtest then "${pkgs.memtest86plus}/memtest.efi" else null;
+    usbBoot = cfg.usb.enable;
+    ventoy = cfg.usb.enable && cfg.usb.ventoy;
   });
 
   installer = pkgs.replaceVarsWith {
@@ -121,9 +124,53 @@ in
     };
 
     tools = lib.mkOption {
-      type = lib.types.listOf (lib.types.enum [ "shell" "reboot" "shutdown" "firmware" "about" "hidden_tags" ]);
-      default = [ "reboot" "shutdown" "firmware" "about" ] ++ lib.optional cfg.shell "shell";
+      type = lib.types.listOf (lib.types.enum [ "shell" "memtest" "reboot" "shutdown" "firmware" "about" "hidden_tags" ]);
+      default = [ "reboot" "shutdown" "firmware" "about" ] ++ lib.optional cfg.memtest "memtest" ++ lib.optional cfg.shell "shell";
       description = "Second-row tools, in order (rEFInd's showtools).";
+    };
+
+    memtest = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        Memtest86+ in the tools row (rEFInd's memtest tool, themed
+        tool_memtest icon), installed as EFI/tools/memtest86.efi. Turning it
+        off removes the installed copy.
+      '';
+    };
+
+    usb = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          List bootable USB drives while they are plugged in (rEFInd's
+          `external` scan): rescue and installer sticks, the stresstest ISO.
+          No wider than the firmware's own boot menu, which can already start
+          them; the options editor stays hidden.
+        '';
+      };
+      ventoy = lib.mkOption {
+        type = lib.types.bool;
+        default = true;
+        description = ''
+          A named "Ventoy" entry with its own icon for a Ventoy stick (its EFI
+          partition, label VTOYEFI), shown only while one is plugged in; that
+          volume is left out of the generic USB scan so it is listed once.
+        '';
+      };
+    };
+
+    chainloadDefault = lib.mkOption {
+      type = lib.types.bool;
+      default = false;
+      description = ''
+        With chainload: make rEFInd systemd-boot's default entry and hide
+        systemd-boot's menu (timeout 0), so the machine goes straight to
+        rEFInd. Holding Space while it starts still shows systemd-boot, so a
+        rEFInd that fails costs a reboot rather than a rescue USB. rEFInd keeps
+        boot.loader.timeout for its own menu.
+      '';
     };
 
     shell = lib.mkOption {
@@ -156,6 +203,13 @@ in
       ];
     }
 
+    {
+      assertions = [{
+        assertion = !cfg.chainloadDefault || cfg.chainload;
+        message = "bootloader.refind.chainloadDefault only applies with chainload = true (as the main loader rEFInd already starts first).";
+      }];
+    }
+
     (lib.mkIf (!cfg.chainload) {
       boot.loader.systemd-boot.enable = lib.mkForce false;
       # GRUB defaults to on; systemd-boot normally turns it off, but not once disabled
@@ -180,8 +234,16 @@ in
         sort-key z-refind
       '';
       # Runs after systemd-boot has installed this generation, with the profile
-      # already pointing at it, as the installer expects.
-      boot.loader.systemd-boot.extraInstallCommands = "${installer}";
+      # already pointing at it, as the installer expects. With chainloadDefault,
+      # loader.conf (rewritten by every systemd-boot install) then gets rEFInd
+      # as its default and a hidden menu.
+      boot.loader.systemd-boot.extraInstallCommands = ''
+        ${installer}
+      '' + lib.optionalString cfg.chainloadDefault ''
+        conf=${efi.efiSysMountPoint}/loader/loader.conf
+        ${pkgs.gnused}/bin/sed -i -e '/^default /d' -e '/^timeout /d' "$conf"
+        printf 'default refind.conf\ntimeout 0\n' >> "$conf"
+      '';
     })
   ]);
 }

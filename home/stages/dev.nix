@@ -21,6 +21,7 @@ in
     ../modules/codex.nix     # Codex CLI: shared MCP servers in ~/.codex/config.toml
     ../modules/antigravity.nix # Antigravity CLI: shared MCP servers in ~/.gemini/config
     ../modules/opencode.nix  # OpenCode: shared MCP servers (+ local llama.cpp provider)
+    ../modules/mcp-project.nix # Per-project opt-in MCP servers: agent wrappers (claude, codex, agy, opencode)
     ../modules/blender.nix   # Blender Lab MCP add-on, where creative.nix installs Blender
     ../modules/agent-skills.nix # Shared TypeSafe/Jev skill, independent of provider
   ];
@@ -44,12 +45,8 @@ in
     # Version control
     gh # GitHub CLI
 
-    # CLI utilities
-    ripgrep
-    fd
-    bat
+    # CLI utilities (ripgrep, fd, bat, fzf, zoxide: home/modules/shell.nix)
     eza
-    fzf
     jq
     tree
     cloc      # Count lines of code by language

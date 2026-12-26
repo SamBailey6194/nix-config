@@ -17,8 +17,12 @@ in
 
     enableVeraCrypt = mkOption {
       type = types.bool;
-      default = true;
-      description = "Install VeraCrypt for USB/external drive encryption";
+      # Off by default: veracrypt is unfree, is not in the binary cache (so it
+      # is a long local source build) and pulls in a wxGTK GUI. cryptsetup
+      # opens VeraCrypt volumes without it (`cryptsetup open --type tcrypt
+      # --veracrypt`), which is how devtower-intel unlocks its 4TB data pair.
+      default = false;
+      description = "Install VeraCrypt for creating and opening VeraCrypt containers";
     };
 
     enable7Zip = mkOption {
@@ -39,6 +43,12 @@ in
       description = "Install age for modern file encryption";
     };
 
+    enableTomb = mkOption {
+      type = types.bool;
+      default = true;
+      description = "Install Tomb, a LUKS-based encrypted container wrapper";
+    };
+
     enableYubikey = mkOption {
       type = types.bool;
       default = false;
@@ -47,7 +57,8 @@ in
 
     gpg = {
       pinentryFlavor = mkOption {
-        type = types.enum [ "curses" "gtk2" "qt" "gnome3" ];
+        # gtk2 is gone: nixpkgs removed pinentry-gtk2 with the GTK2 engine.
+        type = types.enum [ "curses" "qt" "gnome3" ];
         default = "curses";
         description = "Pinentry interface for GPG passphrase entry";
       };
@@ -58,118 +69,62 @@ in
         description = "Use GPG agent for SSH authentication";
       };
 
-      defaultKeyLength = mkOption {
-        type = types.int;
-        default = 4096;
-        description = "Default key length for GPG key generation";
-      };
     };
   };
 
   config = mkIf cfg.enable {
+    assertions = [
+      {
+        # modules/core/ssh-config.nix runs the OpenSSH agent on every host,
+        # and only one agent can own SSH_AUTH_SOCK. nixpkgs asserts the same
+        # thing, but this message says which option to change.
+        assertion = cfg.enableGPG && cfg.gpg.enableSSHSupport -> !config.programs.ssh.startAgent;
+        message = "security.encryptionTools.gpg.enableSSHSupport conflicts with programs.ssh.startAgent (set in modules/core/ssh-config.nix); turn one of them off.";
+      }
+    ];
+
     # Core encryption tools
     environment.systemPackages = with pkgs; [
       # LUKS management
       cryptsetup
+    ]
+    # GPG suite; paperkey prints a secret key as text for an offline backup.
+    ++ optionals cfg.enableGPG [ gnupg paperkey ]
+    # Archive encryption
+    ++ optional cfg.enable7Zip p7zip
+    # Container encryption (VeraCrypt GUI and CLI)
+    ++ optional cfg.enableVeraCrypt veracrypt
+    # Per-folder encryption
+    ++ optional cfg.enableGocryptfs gocryptfs
+    # Modern encryption
+    ++ optional cfg.enableAge age
+    # LUKS container wrapper (needs sudo for each open/close)
+    ++ optional cfg.enableTomb tomb
+    # Hardware security
+    ++ optionals cfg.enableYubikey [ yubikey-manager yubikey-personalization ];
 
-      # GPG suite
-      (mkIf cfg.enableGPG gnupg)
-      (mkIf cfg.enableGPG paperkey)  # GPG key backup to paper
-
-      # Archive encryption
-      (mkIf cfg.enable7Zip p7zip)
-
-      # Container encryption
-      (mkIf cfg.enableVeraCrypt veracrypt)
-
-      # Per-folder encryption
-      (mkIf cfg.enableGocryptfs gocryptfs)
-
-      # Modern encryption
-      (mkIf cfg.enableAge age)
-
-      # Additional tools
-      tomb  # Encrypted storage wrapper
-
-      # Hardware security
-      (mkIf cfg.enableYubikey yubikey-manager)
-      (mkIf cfg.enableYubikey yubikey-personalization)
-    ];
-
-    # GPG agent configuration
+    # GPG agent. The pinentry choice is written into the agent's settings by
+    # the NixOS gnupg module itself, so no gpg-agent.conf is shipped here.
     programs.gnupg.agent = mkIf cfg.enableGPG {
       enable = true;
       enableSSHSupport = cfg.gpg.enableSSHSupport;
       pinentryPackage = pkgs."pinentry-${cfg.gpg.pinentryFlavor}";
     };
 
-    # GPG configuration file
-    environment.etc."skel/.gnupg/gpg.conf" = mkIf cfg.enableGPG {
-      text = ''
-        # Modern GPG configuration
-        # Use AES256 for symmetric encryption
-        personal-cipher-preferences AES256 AES192 AES
+    # Hardened per-user gpg.conf settings belong in Home Manager
+    # (programs.gpg.settings): NixOS never copies /etc/skel for declarative
+    # users, and a system tmpfiles rule cannot create per-user ~/.gnupg (its
+    # %u specifier is the user running tmpfiles, i.e. root). gpg creates
+    # ~/.gnupg with mode 0700 on first use anyway.
 
-        # Use SHA512 for hashing
-        personal-digest-preferences SHA512 SHA384 SHA256
-
-        # Use ZLIB for compression
-        personal-compress-preferences ZLIB BZIP2 ZIP Uncompressed
-
-        # Default key length
-        default-preference-list SHA512 SHA384 SHA256 AES256 AES192 AES ZLIB BZIP2 ZIP Uncompressed
-
-        # Show key fingerprints
-        keyid-format 0xlong
-        with-fingerprint
-
-        # Use UTF-8
-        charset utf-8
-
-        # No version in output
-        no-emit-version
-
-        # No comments in signatures
-        no-comments
-
-        # Cross-certify subkeys
-        require-cross-certification
-
-        # Use strong key server
-        keyserver hkps://keys.openpgp.org
-      '';
-    };
-
-    # GPG agent configuration
-    environment.etc."skel/.gnupg/gpg-agent.conf" = mkIf cfg.enableGPG {
-      text = ''
-        # Cache passphrase for 1 hour
-        default-cache-ttl 3600
-        max-cache-ttl 7200
-
-        # Pinentry program
-        pinentry-program ${pkgs."pinentry-${cfg.gpg.pinentryFlavor}"}/bin/pinentry-${cfg.gpg.pinentryFlavor}
-
-        # Enable SSH support if requested
-        ${optionalString cfg.gpg.enableSSHSupport "enable-ssh-support"}
-      '';
-    };
-
-    # VeraCrypt kernel modules
-    boot.kernelModules = mkIf cfg.enableVeraCrypt [ "fuse" ];
-
-    # FUSE support for gocryptfs and VeraCrypt
-    programs.fuse.userAllowOther = mkIf (cfg.enableGocryptfs || cfg.enableVeraCrypt) true;
+    # FUSE (fusermount3 setuid wrapper) for gocryptfs and VeraCrypt. Only the
+    # wrapper is needed; user_allow_other stays off, see folder-encryption.nix.
+    programs.fuse.enable = mkIf (cfg.enableGocryptfs || cfg.enableVeraCrypt) true;
 
     # YubiKey udev rules
     services.udev.packages = mkIf cfg.enableYubikey [ pkgs.yubikey-personalization ];
 
     # PCSCD service for YubiKey
     services.pcscd.enable = mkIf cfg.enableYubikey true;
-
-    # Create GPG directory for new users
-    systemd.tmpfiles.rules = mkIf cfg.enableGPG [
-      "d /home/%u/.gnupg 0700 %u users - -"
-    ];
   };
 }

@@ -301,9 +301,15 @@ sudo firewall-cmd --list-all
 # or
 sudo ufw status
 
-# Tailscale should be on trusted interface (tailscale0)
-# This is already configured in modules/network/tailscale.nix
+# tailscale0 is NOT a trusted interface any more. modules/network/tailscale.nix
+# only lets SSH, VNC 5900 and ports listed in
+# networking.tailnetFirewall.allowedTCPPorts / allowedUDPPorts through:
+sudo iptables -t mangle -S nixos-tailnet-in
 ```
+
+To open another port to tailnet peers on one host, add it to
+`networking.tailnetFirewall.allowedTCPPorts`; `networking.tailnetFirewall.enforce = false`
+restores the old allow-everything behaviour (docs/SECURITY-HARDENING.md, Phase 3E).
 
 ## Security Best Practices
 

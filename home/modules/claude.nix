@@ -114,6 +114,12 @@ let
         "session-panel@claude-code-mods" = true;
       };
 
+    # Servers dropped from the shared inventory (mcp-removed.nix) stay off
+    # even where a repository's committed .mcp.json still declares them
+    # (syntek-base declares perplexity-computer): a rejection by name applies
+    # in every project, without editing the repository.
+    disabledMcpjsonServers = import ./mcp-removed.nix;
+
     # Names the style file installed below (.claude/output-styles).
     outputStyle = "Concise";
 

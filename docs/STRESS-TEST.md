@@ -113,8 +113,10 @@ hidden). It starts at once; let it complete at least one full pass (several
 on 64 GB, which takes hours), and any red error line means a bad module or
 unstable memory settings. Press Esc to reboot.
 `boot.loader.systemd-boot.memtest86.enable` adds the entry on every host
-that boots through systemd-boot; rEFInd (devtower-intel's future menu)
-would need its own.
+that boots through systemd-boot. On devtower-intel, which goes straight to
+rEFInd, it is the RAM-module icon in rEFInd's tools row
+(`bootloader.refind.memtest`); systemd-boot's entry is still there behind
+Space at power-on.
 
 ## Stress-test and rescue ISO
 

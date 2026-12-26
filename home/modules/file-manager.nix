@@ -10,8 +10,9 @@
 # Companions, all configured below:
 #
 #   ouch       archive preview (ouch.yazi), compression (C) and extraction
-#   udiskie    automounts removable drives to /run/media/$USER, tray icon in
-#              waybar
+#   udiskie    automounts removable drives to /run/media/$USER (also reached
+#              as /mnt/usb), tray icon in waybar; `just usb-eject` unmounts
+#              and powers a drive off
 #   ripdrag    drag files out to GUI apps from the keyboard (ALT + d)
 #   termfilechooser
 #              Yazi as the system "Open / Save file" dialog. The portal itself
@@ -351,5 +352,6 @@ in
     settings.program_options.file_manager = "kitty --class yazi yazi";
   };
 
-  home.packages = [ ouch ];
+  # udiskie-umount for `just usb-eject` (unmount, lock, power off).
+  home.packages = [ ouch pkgs.udiskie ];
 }

@@ -68,8 +68,13 @@
     # Secrets management
     inputs.agenix.packages.${pkgs.stdenv.hostPlatform.system}.default
   ]
-  # Rust CLI tools (secrets-verify, agenix-helper, wireguard-helper, etc.)
-  ++ (builtins.attrValues inputs.self.packages.${pkgs.stdenv.hostPlatform.system});
+  # Rust CLI tools (secrets-verify, agenix-helper, wireguard-helper, etc.).
+  # stresstest-iso is a flake package only so that `just build-stresstest-iso`
+  # can build it; it is a whole bootable image, not a tool, so leaving it in
+  # would build and ship a multi-GB ISO inside every system closure.
+  ++ (builtins.attrValues (builtins.removeAttrs
+    inputs.self.packages.${pkgs.stdenv.hostPlatform.system}
+    [ "stresstest-iso" ]));
 
   # Shell configuration
   programs.zsh.enable = true;

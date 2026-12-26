@@ -216,6 +216,33 @@ class SharedMcpTests(unittest.TestCase):
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
 
+    def test_codex_optional_servers_defined_but_disabled(self):
+        inventory = {"playwright": dict(INVENTORY["playwright"], optional=True),
+                     "context7": INVENTORY["context7"]}
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "config.toml"
+            path.write_text('[mcp_servers.context7]\nenabled = false\n')
+            sync.sync("codex", path, inventory)
+            servers = tomllib.loads(path.read_text())["mcp_servers"]
+        self.assertIs(servers["playwright"]["enabled"], False)
+        self.assertEqual(servers["playwright"]["args"][0], "playwright")
+        # A core server keeps the user's own switch.
+        self.assertIs(servers["context7"]["enabled"], False)
+
+    def test_inventory_marks_optional_servers_and_drops_removed_ones(self):
+        nix = (MODULES / "mcp-servers.nix").read_text()
+        removed = (MODULES / "mcp-removed.nix").read_text()
+        self.assertNotIn("perplexity-computer", nix.split("let", 1)[1])
+        self.assertNotIn("claude-design =", nix)
+        self.assertIn('"perplexity-computer" "claude-design"', removed)
+        for name in ("mcp-mermaid", "elevenlabs", "scrapling", "playwright", "brave-devtools",
+                     "firefox-developer", "davinci-resolve", "blender"):
+            block = re.search(r"\n  " + re.escape(name) + r" = \{(.*?)\n  \};", nix, re.S)
+            self.assertIsNotNone(block, name)
+            self.assertIn("optional = true;", block.group(1), name)
+        for core in ("context7", "code-review-graph", "graphify"):
+            self.assertIsNone(re.search(r"\n  " + re.escape(core) + r" = \{[^}]*optional = true", nix), core)
+
     def test_retired_servers_removed_and_custom_kept(self):
         with tempfile.TemporaryDirectory() as directory:
             for client in ["claude", "codex", "antigravity"]:
@@ -413,7 +440,7 @@ class LaunchTests(unittest.TestCase):
         # One server name with syntek-media's and syntek-author's project
         # entries; the Playwright pin is read from nixpkgs, never a literal.
         nix = (MODULES / "mcp-servers.nix").read_text()
-        entry = next(line for line in nix.splitlines() if line.strip().startswith("scrapling.command"))
+        entry = next(line for line in nix.splitlines() if '(toString launch) "scrapling"' in line)
         self.assertIn('"scrapling" "${uv}/bin/uvx" "${pkgs.python3}/bin/python3" pkgs.python3Packages.playwright.version', entry)
         self.assertNotIn("clients", entry)
         wrapper = (MODULES.parents[1] / "pkgs/uv-manylinux.nix").read_text()
@@ -446,7 +473,7 @@ class LaunchTests(unittest.TestCase):
             command, _ = self.run_launcher("playwright", "/nix/playwright-mcp")
         self.assertEqual(command, ["/nix/playwright-mcp", "--headless"])
         nix = (MODULES / "mcp-servers.nix").read_text()
-        entry = next(line for line in nix.splitlines() if line.strip().startswith("playwright.command"))
+        entry = next(line for line in nix.splitlines() if '(toString launch) "playwright"' in line)
         self.assertIn('"playwright" "${pkgs.playwright-mcp}/bin/playwright-mcp"', entry)
 
     def test_code_graph_servers_follow_the_client_directory_and_get_no_secrets(self):
@@ -499,8 +526,12 @@ class OpenCodeTests(unittest.TestCase):
     TOOL_RULES = [{"action": "blender_execute_blender_code", "resource": "*", "effect": "ask"}]
     MANAGED = ["blender_execute_blender_code", "blender_get_objects_summary"]
 
-    def merge(self, config, remove=(), tools=True):
+    SETTINGS = {"baseURL": "http://127.0.0.1:8080/v1", "headerTimeout": 1800000, "chunkTimeout": 3600000}
+    LOCAL = [{"action": "subagent", "resource": "*", "effect": "deny"}]
+
+    def merge(self, config, remove=(), tools=True, local=False):
         defaults = {"schema": "https://opencode.ai/config.json", "remove": list(remove),
+                    "localPermissions": self.LOCAL if local else [],
                     "toolPermissions": self.TOOL_RULES if tools else [], "managedActions": self.MANAGED,
                     "servers": {name: opencode_server(server) for name, server in INVENTORY.items()},
                     "permissions": [{"action": "edit", "resource": "*", "effect": "allow"}],
@@ -508,7 +539,8 @@ class OpenCodeTests(unittest.TestCase):
                                      "extensions": [".rs"]},
                             "php intelephense": {"command": ["/nix/store/intelephense/bin/intelephense", "--stdio"],
                                                  "extensions": [".php"]}},
-                    "provider": {"id": "llama-cpp", "model": "llama-cpp/qwen3.6-35b-a3b", "value": {"models": {
+                    "provider": {"id": "llama-cpp", "model": "llama-cpp/qwen3.6-35b-a3b", "value": {
+                        "settings": self.SETTINGS, "models": {
                         "qwen3.6-35b-a3b": {"modelID": "qwen3.6-35b-a3b", "limit": {"context": 262144}},
                         "gpt-oss-20b": {"modelID": "gpt-oss-20b", "limit": {"context": 131072}},
                     }}}}
@@ -591,6 +623,46 @@ class OpenCodeTests(unittest.TestCase):
         for broken in ({"permissions": {"edit": "allow"}}, {"permission": "allow"}):
             with self.assertRaises(subprocess.CalledProcessError):
                 self.merge(broken)
+
+    def test_existing_provider_gains_missing_settings_and_keeps_its_own(self):
+        own = {"baseURL": "http://custom/v1", "headerTimeout": 60000, "headers": {"X": "1"}}
+        result = self.merge({"model": "custom/model", "providers": {"llama-cpp": {"settings": dict(own), "models": {}}}})
+        settings = result["providers"]["llama-cpp"]["settings"]
+        # The user's values win; only chunkTimeout was missing.
+        self.assertEqual(settings, {**own, "chunkTimeout": 3600000})
+        self.assertEqual(result["model"], "custom/model")
+        self.assertEqual(self.merge(result), result)
+        # A v2 entry without settings gains all of them.
+        bare = self.merge({"providers": {"llama-cpp": {"models": {}}}})
+        self.assertEqual(bare["providers"]["llama-cpp"]["settings"], self.SETTINGS)
+        self.assertEqual(self.merge({})["providers"]["llama-cpp"]["settings"], self.SETTINGS)
+        # A v1 entry gains them only into a settings object it already has.
+        v1 = self.merge({"provider": {"llama-cpp": {"options": {"baseURL": "http://v1"}, "models": {}}}})
+        self.assertNotIn("settings", v1["provider"]["llama-cpp"])
+        legacy = self.merge({"provider": {"llama-cpp": {"settings": {"baseURL": "http://custom"}}}})
+        self.assertEqual(legacy["provider"]["llama-cpp"]["settings"],
+                         {**self.SETTINGS, "baseURL": "http://custom"})
+        # Settings that are not an object are left alone.
+        odd = self.merge({"providers": {"llama-cpp": {"settings": "x", "models": {}}}})
+        self.assertEqual(odd["providers"]["llama-cpp"]["settings"], "x")
+
+    def test_subagent_denied_only_with_local_provider_and_user_rules_still_win(self):
+        deny = self.LOCAL[0]
+        fresh = self.merge({}, local=True)
+        self.assertEqual(fresh["permissions"][0], deny)
+        self.assertEqual(self.merge(fresh, local=True), fresh)
+        # Without the local provider nothing is added.
+        self.assertNotIn(deny, self.merge({}, local=False)["permissions"])
+        # Put first, so a later user allow still wins (last match); an
+        # identical rule already present is not duplicated.
+        allow = {"action": "subagent", "resource": "explore", "effect": "allow"}
+        result = self.merge({"permissions": [allow]}, local=True)
+        self.assertLess(result["permissions"].index(deny), result["permissions"].index(allow))
+        kept = self.merge({"permissions": [allow, deny]}, local=True)
+        self.assertEqual(kept["permissions"], [allow, deny, self.TOOL_RULES[0]])
+        # A v1 permission object gets "task" (v1's name) only where unset.
+        self.assertEqual(self.merge({"permission": {"edit": "ask"}}, local=True)["permission"]["task"], "deny")
+        self.assertEqual(self.merge({"permission": {"task": "allow"}}, local=True)["permission"]["task"], "allow")
 
     def test_own_lsp_setting_is_kept(self):
         for own in (False, True):

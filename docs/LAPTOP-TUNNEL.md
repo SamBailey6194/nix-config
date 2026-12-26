@@ -256,8 +256,8 @@ The laptop has two ed25519 keys of its own for `sam-desktop` on the desktop:
     for connections to **port 2222** (a `Match LocalPort 2222` block,
     `AuthorizedKeysFile /etc/ssh/laptop-sftp-authorized-keys/%u`), so on
     port 22 the key is simply refused. Port 2222 is open only on `wg-laptop`
-    (a mangle `PREROUTING` rule drops it everywhere else, including the
-    trusted `tailscale0` and `lo`) and accepts only public keys (no
+    (a mangle `PREROUTING` rule drops it everywhere else, including
+    `tailscale0` and `lo`) and accepts only public keys (no
     password), only for `sam-desktop`.
   - On port 2222 sshd chroots the session into `/srv/laptop-sftp` and forces
     `internal-sftp`. The jail holds just `Data/`, an automounted bind of
@@ -394,8 +394,9 @@ usbipd 127.0.0.1:3240 <── ssh -R 127.0.0.1:33240:127.0.0.1:3240 ── 127.0
   the sshfs jail on port 2222 keeps it off). The desktop's `wg-laptop`
   firewall and the laptop's outbound-only `wg-devtower` rules are unchanged.
 - **usbipd on the laptop: loopback only, and only while sharing.** It has no
-  listen-address option and binds every interface, and the laptop's firewall
-  trusts `tailscale0` and `lo` ahead of any per-port rule, so its unit has
+  listen-address option and binds every interface, and loopback (plus
+  `tailscale0`, if the tailnet allow-list is off) is accepted ahead of any
+  per-port rule, so its unit has
   `IPAddressDeny=any` + `IPAddressAllow=localhost`: only loopback peers reach
   it, whatever the interface. TCP 3240 is not in `networking.firewall`
   (asserted). `usb-share` starts it and stops it again once nothing is shared;

@@ -189,6 +189,11 @@ def sync(client, path, inventory, retired=()):
             set_env(entry, server.get("env", {}))
             if client == "codex":
                 entry.setdefault("startup_timeout_sec", 120)
+                # Optional servers are defined but off; a project's profile
+                # (mcp-project.py) switches them on. Core servers are left as
+                # the user set them.
+                if server.get("optional"):
+                    entry["enabled"] = False
                 if server.get("tools"):
                     set_codex_tools(entry, server["tools"])
             if client == "claude":

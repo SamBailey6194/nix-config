@@ -53,7 +53,18 @@
     # third). With --fit at the full 262k context and the 2GiB desktop margin:
     # prefill 327 / decode 34 t/s empty, 289 / 31 at 32k, against 128 / 13
     # empty with the module defaults (decode ~9 at 32k with a host KV cache).
-    extraArgs = [ "--kv-offload" "--batch-size" "2048" "--ubatch-size" "512" ];
+    # --cache-ram 4096 halves llama-server's 8 GiB default RAM prompt cache.
+    # In the 2026-12-26 session (llm-session 20261226-094615-tuned)
+    # llama-swap.service sits under MemoryHigh 18G with no swap, and the
+    # CPU-side expert weights are mmapped; once subagents pushed the ~180k
+    # main context into the prompt cache, the kernel reclaimed the mmapped
+    # weights instead and re-read them from disk (18G peak, 6.1T read),
+    # and fresh prefill fell from ~220 to ~63 t/s. If a ~180k-token
+    # snapshot no longer fits (main-session cache hits drop well below its
+    # input after another request), try 6144; if memory.events `high`
+    # still climbs, 2048. Testable without a rebuild:
+    # just llama-start qwen3.6-35b-a3b --cache-ram N
+    extraArgs = [ "--kv-offload" "--batch-size" "2048" "--ubatch-size" "512" "--cache-ram" "4096" ];
     revision = "a483e9e6cbd595906af30beda3187c2663a1118c";
     files = {
       "Qwen3.6-35B-A3B-UD-IQ4_XS.gguf" = {
@@ -81,6 +92,10 @@
   };
   "gpt-oss-20b" = {
     name = "GPT OSS 20B (Q4_K_M / MXFP4 experts)";
+    # Starting point from the Qwen3.6 bench (MoE; sliding-window layers keep
+    # the KV small): KV on the GPU, 2048/512 batches, --fit. Not yet
+    # benchmarked here.
+    extraArgs = [ "--kv-offload" "--batch-size" "2048" "--ubatch-size" "512" ];
     repo = "unsloth/gpt-oss-20b-GGUF";
     file = "gpt-oss-20b-Q4_K_M.gguf";
     contextSize = 131072;
@@ -139,7 +154,10 @@
     repo = "unsloth/Qwen4-35B-A3B-GGUF";
     file = "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf";
     contextSize = 262144;
-    extraArgs = [ "--lazy-mode" "on" ];
+    # Starting point from the Qwen3.6 bench (same MoE layout, small KV): KV
+    # on the GPU, 2048/512 batches, --fit with the 2GiB margin. Not yet
+    # benchmarked on this model: just llm-bench qwen4-35b-a3b --as-served.
+    extraArgs = [ "--lazy-mode" "on" "--kv-offload" "--batch-size" "2048" "--ubatch-size" "512" ];
     revision = "3260a77d6f04ad2a5b227b1915b6a1d148140fad";
     files = {
       "UD-IQ3_XXS/Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf" = {
@@ -161,6 +179,9 @@
   # Native context 1M; 262k is ~0.75GiB of f16 KV.
   "cascade-3-30b-a3b" = {
     name = "Nemotron-Labs Cascade-3 30B-A3B (Q4_0)";
+    # Starting point from the Qwen3.6 bench (MoE, ~0.75GiB q8 KV at 262k):
+    # KV on the GPU, 2048/512 batches, --fit. Not yet benchmarked here.
+    extraArgs = [ "--kv-offload" "--batch-size" "2048" "--ubatch-size" "512" ];
     repo = "bartowski/Nemotron-Labs-Cascade-3-30B-A3B-GGUF";
     file = "Nemotron-Labs-Cascade-3-30B-A3B-Q4_0.gguf";
     contextSize = 262144;
@@ -186,7 +207,9 @@
     repo = "Nanbeige/Nanbeige4.3-3B-GGUF";
     file = "Nanbeige4.3-3B-Q6_K.gguf";
     contextSize = 65536;
-    extraArgs = [ "--kv-offload" ];
+    # 2048/512 batches from the Qwen3.6 bench speed up prefill; not yet
+    # benchmarked on this model.
+    extraArgs = [ "--kv-offload" "--batch-size" "2048" "--ubatch-size" "512" ];
     revision = "fe50591c889c2beeb957f0bc39a9bec23783846f";
     files = {
       "Nanbeige4.3-3B-Q6_K.gguf" = {

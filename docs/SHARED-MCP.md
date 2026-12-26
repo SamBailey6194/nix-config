@@ -1,22 +1,28 @@
 # Shared MCP servers
 
 The reference is Ubuntu's user-scoped Claude Code inventory, inspected on
-2026-10-05. All development stages register these servers in Claude Code,
-Codex, Antigravity CLI (`agy`) and OpenCode; Claude Design in Claude Code only:
+2026-10-05. All development stages define these servers for Claude Code,
+Codex, Antigravity CLI (`agy`) and OpenCode. **Core** servers load in every
+project; **optional** ones load only in a project that needs them (see
+[Core and per-project servers](#core-and-per-project-servers)):
 
-| Server | Transport | Credentials |
-| --- | --- | --- |
-| Mermaid | Shared Node/Playwright launcher | None |
-| Context7 | Shared stdio launcher | `CONTEXT7_API_KEY`, if available |
-| Perplexity Computer | HTTP | Each client's OAuth login |
-| ElevenLabs | Shared stdio launcher, official package 0.12.2 | `ELEVENLABS_API_KEY`; base path declared (home directory) |
-| Scrapling (`scrapling`) | Shared stdio launcher, `scrapling[ai]` 0.5.4 with the bundle's `playwright` | None |
-| Playwright (`playwright`) | Shared stdio launcher, nixpkgs `playwright-mcp` | None |
-| code-review-graph (`code-review-graph`) | Shared stdio launcher, `pkgs/code-review-graph.nix` (2.3.9 via uvx) | None |
-| graphify (`graphify`) | Shared stdio launcher, `graphify-mcp` from `pkgs/graphify` (0.9.91) | None |
-| Claude Design (Claude Code only) | HTTP | Claude Code's authentication and account access |
+| Server | Loads | Transport | Credentials |
+| --- | --- | --- | --- |
+| code-review-graph (`code-review-graph`) | core | Shared stdio launcher, `pkgs/code-review-graph.nix` (2.3.9 via uvx) | None |
+| Context7 | core | Shared stdio launcher | `CONTEXT7_API_KEY`, if available |
+| graphify (`graphify`) | core | Shared stdio launcher, `graphify-mcp` from `pkgs/graphify` (0.9.91) | None |
+| Mermaid (`mcp-mermaid`) | optional | Shared Node/Playwright launcher | None |
+| ElevenLabs | optional | Shared stdio launcher, official package 0.12.2 | `ELEVENLABS_API_KEY`; base path declared (home directory) |
+| Scrapling (`scrapling`) | optional | Shared stdio launcher, `scrapling[ai]` 0.5.4 with the bundle's `playwright` | None |
+| Playwright (`playwright`) | optional | Shared stdio launcher, nixpkgs `playwright-mcp` | None |
 
-Claude Code, Codex and Antigravity also get two browser DevTools servers
+Removed (December 2026, `home/modules/mcp-removed.nix`): Perplexity Computer
+(needs an account type not held) and Claude Design (moved into claude.ai;
+unreachable from Claude Code). Every client removes them on activation, and
+Claude Code rejects them even where a repository's `.mcp.json` declares them
+(`disabledMcpjsonServers`).
+
+Claude Code, Codex and Antigravity also get two optional browser DevTools servers
 wherever the managed browsers are installed (`services.browserPolicies`, dev
 stage and up). Each server launches its own browser instance, separate from
 your everyday profile. Claude Code uses these for browser testing instead of
@@ -265,10 +271,11 @@ removes the inline (possibly empty) `ELEVENLABS_API_KEY` and sets the declared
 base path, keeping any other variables you added. A newly provisioned device needs its own secret
 or private credential file; the inventory alone cannot provision an API key.
 
-Registration removes managed servers a client does not get (Claude Design
-outside Claude Code, the browser servers in OpenCode, `davinci-resolve` on
-hosts without Resolve), including entries an
-earlier generation registered. Switching a managed server between stdio and HTTP
+Registration removes managed servers a client does not get globally (optional
+servers from Claude Code's and Antigravity's global files, the browser servers
+in OpenCode, `davinci-resolve` outside Claude Code or on hosts without
+Resolve, and the removed servers), including entries an earlier generation
+registered. Switching a managed server between stdio and HTTP
 drops the other transport's fields, such as stale headers or bearer settings.
 Registration updates the managed server transports and preserves other
 servers, settings and enabled/disabled flags. Codex TOML is reserialised only
@@ -281,19 +288,19 @@ Use each client's MCP listing after activation (`claude mcp list`,
 `codex mcp list`, `agy mcp list`, `opencode mcp list`). Authenticate remote
 servers from the relevant client. OAuth credentials and approvals belong to
 each client and are not interchangeable; a Claude-only account entitlement
-can still prevent Claude Design working in another client. No live paid
+can still prevent a server working in another client. No live paid
 ElevenLabs audio request is made by activation or the configuration tests.
 
 Antigravity reads HTTP servers from `url` (agy 1.3.0 documents `serverUrl` only
 as a legacy key, which registration removes so it cannot shadow the managed
 URL), and drops a pasted `Authorization` header from managed servers. agy 1.3.0
-supports MCP OAuth: sign in to Perplexity Computer from agy's `/mcp` panel
-rather than pasting a bearer token, which expires and is never managed here.
-Claude Design is limited to Claude Code because, on Ubuntu, Codex skipped it
-and agy could not complete its OAuth discovery. Per-device sign-ins on a new machine:
-`claude` (and `/mcp`), `codex login` and `codex mcp login perplexity-computer`,
-`agy` (Google sign-in, kept in the gnome-keyring Secret Service), and
-`pplx auth login` for the Perplexity search CLI.
+supports MCP OAuth for any remote server added later: sign in from agy's `/mcp`
+panel rather than pasting a bearer token, which expires and is never managed
+here. Per-device sign-ins on a new machine: `claude` (and `/mcp`),
+`codex login`, `agy` (Google sign-in, kept in the gnome-keyring Secret
+Service), and `pplx auth login` for the Perplexity search CLI. After the
+Perplexity Computer removal, clear Codex's stored token once with
+`codex mcp logout perplexity-computer`.
 
 Codex registration follows [official OpenAI MCP configuration](https://learn.chatgpt.com/docs/extend/mcp?surface=cli)
 for stdio commands/arguments and HTTP URLs in `config.toml`.
@@ -310,3 +317,77 @@ agy rewrites) are merged by `home/modules/antigravity.nix`: colour scheme
 `solarized dark`, and an allow list of `git status`, `grep` and read-only `gh`
 subcommands in place of a blanket `command(gh)`, so agy asks before any other
 `gh` command. Its global skills directory is `~/.gemini/config/skills/`.
+
+## Core and per-project servers
+
+Every agent starts with the core servers only (code-review-graph, Context7,
+graphify). The optional ones (Mermaid, ElevenLabs, Scrapling, Playwright, the
+two browser DevTools servers, DaVinci Resolve, Blender) load only in a project
+that needs them. Fewer servers means less in every prompt (Codex, agy and
+OpenCode send every tool definition; a local model re-reads them on each cache
+miss), fewer processes at start, and no web-fetching tools where nothing calls
+for them, which matters for prompt injection.
+
+The `claude`, `codex`, `agy` and `opencode` commands are wrappers
+(`home/modules/mcp-project.nix`, `mcp-project.py`). Just before the agent
+starts, they choose the optional servers for the git repository it starts in
+and write that agent's project-local configuration, then start the real
+binary. A failure only warns: the agent still starts, with the core servers.
+Neovim's agent terminals go through the same wrappers. Set `AI_MCP_QUIET=1`
+to hide the one-line summary.
+
+| Agent | Global registration | Per project |
+| --- | --- | --- |
+| Claude Code | core servers, user scope (`~/.claude.json`) | local scope: `projects.<repo>.mcpServers` in `~/.claude.json`, keyed by the main checkout (linked worktrees share it) |
+| Codex | every server; optional ones `enabled = false` | a profile, `~/.codex/ai-mcp-<id>.config.toml` (full definitions), passed as `-p` for interactive sessions and runtime commands (`exec`, `review`, `resume`, `mcp`, ...); never with your own `-p`, and never for subcommands that refuse one (`login`, `app-server`, `features`, ...) |
+| agy | core servers (`~/.gemini/config/mcp_config.json`) | `<repo>/.agents/mcp_config.json` |
+| OpenCode | every server; optional ones `disabled: true` (no connection, no tokens) | `<repo>/.opencode/opencode.json` (the running service picks it up live) |
+
+The wrapper creates the two repository files itself, adds them to the
+repository's `.git/info/exclude` (so they never appear in `git status` or a
+commit) and deletes them, with their exclude lines, when nothing is wanted
+any more. A file you wrote yourself, or one git tracks, is never edited or
+hidden: the wrapper names the servers to add there instead. Entries it wrote
+are recognised by their command (the shared launcher). In `~/.claude.json`
+the merge is redone if a running Claude session writes the file meanwhile.
+
+### How servers are chosen
+
+For the repository root, in order:
+
+1. **Detection** from its files:
+
+   | Server | Signal |
+   | --- | --- |
+   | Blender | `*.blend`, `blender_manifest.toml`, `import bpy` |
+   | Playwright | `playwright.config.*`, `@playwright/test` / `playwright` dependency |
+   | Mermaid | `*.mmd`, `*.mermaid`, ```` ```mermaid ```` fences in Markdown |
+   | Scrapling, ElevenLabs | the package in `pyproject.toml`, `requirements*.txt` or `package.json` |
+   | DaVinci Resolve | `*.drp`, `*.drt`, `*.drx`, `*.dra`, `import DaVinciResolveScript` |
+   | Brave / Firefox DevTools | a web front end: React, Vue, Svelte, Next, Vite, Astro, Angular and similar, or a root `index.html` |
+   | any | named in the project's agent docs (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `CONTEXT.md`) |
+
+2. **The repository's `.mcp.json`**: optional servers it declares load in
+   Codex, agy and OpenCode too. Claude Code keeps them as its own project
+   scope, with its approval prompt (no local copy that would override it).
+3. **`~/.config/ai-mcp/projects.toml`**, outside every repository (create it
+   when needed; matching entries apply in order, globs allowed):
+
+   ```toml
+   [[project]]
+   path = "~/Repos/syntek/syntek-media"
+   add = ["elevenlabs"]
+
+   [[project]]
+   path = "~/Repos/premier/*"
+   remove = ["brave-devtools", "firefox-developer"]
+
+   [[project]]
+   path = "~/Repos/personal/quiet-repo"
+   detect = false          # skip 1 and 2; only `add` applies
+   ```
+
+`just mcp-project [DIR]` shows a repository's selection and why;
+`just mcp-project-apply [DIR]` writes every agent's configuration without
+starting one. A server the host cannot run (Blender without Blender, DaVinci
+Resolve outside Claude Code) is listed as not available to that agent.

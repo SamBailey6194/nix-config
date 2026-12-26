@@ -106,8 +106,13 @@ in
         AddKeysToAgent yes
         ServerAliveInterval 60
         ServerAliveCountMax 3
-        # Disable HashKnownHosts for easier management
-        HashKnownHosts no
+        # Hash the host names ssh adds to ~/.ssh/known_hosts, so a copied or
+        # leaked file does not list every machine this user connects to.
+        # Stated explicitly because OpenSSH defaults to "no". Existing
+        # plain entries still match (`ssh-keygen -H` hashes them), and the
+        # pinned /etc/ssh/ssh_known_hosts from programs.ssh.knownHosts is
+        # not touched.
+        HashKnownHosts yes
     '')
   ];
 

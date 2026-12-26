@@ -127,8 +127,8 @@ enroll-tpm2 DEVICE:
     sudo luks-manage enroll-tpm2 "$dev"
 
 # Back up a LUKS header to /var/lib/luks-backups. That lives inside cryptroot,
-# so also keep an encrypted copy on USB (docs/BACKUP-AND-DATA-ENCRYPTION.md,
-# finishing step 5).
+# so also keep an encrypted copy on USB: just luks-backup-usb
+# (docs/BACKUP-AND-DATA-ENCRYPTION.md, finishing step 5).
 #
 # Back up a LUKS header (DEVICE: LUKS UUID or /dev/disk/by-uuid/<uuid>)
 backup-luks-headers DEVICE:
@@ -146,6 +146,38 @@ test-luks-passphrase DEVICE:
     {{luks_by_uuid}}
     sudo luks-manage test-unlock "$dev"
 
+# Age-encrypted LUKS header backups on the KEYS stick, one date-stamped file
+# per device under KEYS/luks/<host>/ (nothing on the stick is ever deleted).
+# Plug in and mount the stick first; asks sudo once, then the age passphrase
+# (twice to encrypt, once to check) per device. Run after every TPM
+# (re-)enrolment, keyslot change or new drive. See docs/SECURITY-HARDENING.md.
+#
+# Back up every LUKS header, age-encrypted, to the KEYS stick
+luks-backup-usb:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v luks-backup-usb >/dev/null; then
+        echo "luks-backup-usb is not installed: set security.luksBackupUsb.enable = true and rebuild" >&2
+        exit 1
+    fi
+    luks-backup-usb
+
+# Non-destructive restore test: decrypts the newest backup per device from the
+# KEYS stick and checks it against the live header. --test-passphrase also
+# checks that a passphrase opens the backup header. Exit 2 means the live
+# header changed since the backup: run just luks-backup-usb.
+#
+# LUKS header restore test against the KEYS stick (optionally --test-passphrase)
+[positional-arguments]
+luks-header-verify *ARGS:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if ! command -v luks-header-verify >/dev/null; then
+        echo "luks-header-verify is not installed: set security.luksBackupUsb.enable = true and rebuild" >&2
+        exit 1
+    fi
+    luks-header-verify "$@"
+
 # Show BTRFS filesystem usage
 btrfs-usage:
     sudo btrfs-manage usage /
@@ -161,6 +193,42 @@ snapshot SUBVOL NAME="":
 # Cleanup old snapshots (keep last 7)
 cleanup-snapshots KEEP="7":
     sudo btrfs-manage cleanup --keep {{KEEP}}
+
+# Optional MCP servers for a repository (default: here): what each agent would load and why
+mcp-project DIR=".":
+    @ai-mcp-project show {{quote(DIR)}}
+
+# Write every agent's per-project MCP config for a repository now (the agent wrappers do this at start)
+mcp-project-apply DIR=".":
+    @ai-mcp-project apply {{quote(DIR)}}
+
+# USB drives: what is plugged in and where it is mounted (/mnt/usb/<label>)
+usb-list:
+    @lsblk -o NAME,TRAN,LABEL,SIZE,FSTYPE,MOUNTPOINTS | awk 'NR==1 || /usb/ {p=1} NR==1 {print; next} /^[a-z]/ {p = ($2 == "usb")} p'
+
+# Unmount a USB drive and power it off, ready to unplug (NAME: its folder in /mnt/usb; optional with one drive)
+[positional-arguments]
+usb-eject NAME="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    base="/run/media/$USER"
+    mapfile -t drives < <(find "$base" -mindepth 1 -maxdepth 1 -type d 2>/dev/null | sort)
+    if [ -n "${1:-}" ]; then
+      target="$base/${1#/mnt/usb/}"
+    elif [ "${#drives[@]}" -eq 1 ]; then
+      target="${drives[0]}"
+    elif [ "${#drives[@]}" -eq 0 ]; then
+      echo "No USB drive is mounted in /mnt/usb."; exit 1
+    else
+      echo "Several drives are mounted; name one: just usb-eject NAME"
+      printf '  %s\n' "${drives[@]##*/}"; exit 1
+    fi
+    if ! mountpoint -q "$target"; then echo "$target is not mounted."; exit 1; fi
+    echo "Flushing writes to ${target##*/}..."
+    sync -f "$target"
+    # Unmount, lock (if it is a LUKS volume), then power the drive off.
+    udiskie-umount --detach --lock "$target"
+    echo "${target##*/} is unmounted and powered off: safe to unplug."
 
 # Health of every drive: SMART (SATA, NVMe) and btrfs error counters; sleeping drives are not woken
 [positional-arguments]
@@ -560,6 +628,68 @@ preview-update:
 # Scan the running system's runtime closure for known CVEs
 audit-cves *args:
     nix run nixpkgs#vulnix -- --closure /run/current-system --whitelist "{{justfile_directory()}}/config/vulnix/whitelist.toml" {{args}}
+
+# Run the scheduled vulnerability scans now (security.vulnScan,
+# modules/security/vuln-scan.nix). vulnix is the same scan as `just audit-cves`
+# but writes a report to /var/lib/vuln-scan and diffs it with the last one;
+# grype scans an sbomnix SBOM of the system (CPE matching, advisory). Starts in
+# the background at idle priority: follow with `journalctl -fu vuln-scan-vulnix`.
+#
+# Start a vulnerability scan now (vulnix, grype or all)
+vuln-scan scanner="vulnix":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    case {{quote(scanner)}} in
+      vulnix|grype) units=("vuln-scan-{{scanner}}.service") ;;
+      all) units=(vuln-scan-vulnix.service vuln-scan-grype.service) ;;
+      *) echo "usage: just vuln-scan [vulnix|grype|all]" >&2; exit 2 ;;
+    esac
+    sudo systemctl start --no-block "${units[@]}"
+    echo "Started ${units[*]}; follow with: journalctl -fu ${units[0]}"
+
+# Latest report of each scanner; `just vuln-report grype` for one scanner,
+# `just vuln-report --list` for every kept report. No sudo needed.
+#
+# Show the latest vulnerability scan report(s)
+[positional-arguments]
+vuln-report *args:
+    vuln-scan-report "$@"
+
+# File integrity (AIDE, modules/security/aide.nix, docs/SECURITY-HARDENING.md):
+# runs a check in the hardened aide-check service, then shows the result.
+# Changes found also raise a desktop notification and a wall line.
+#
+# Run an AIDE file integrity check now and show the result
+aide-check:
+    -sudo systemctl start aide-check.service
+    sudo aide-integrity status
+
+# Last AIDE result, the baseline vs current generation, and one line per
+# added/removed/changed entry in each database (managed, protected).
+#
+# Show the last AIDE result
+aide-status:
+    sudo aide-integrity status
+
+# Full AIDE reports of the last check, with old | new attribute values
+aide-report:
+    sudo aide-integrity report
+
+# After reviewing `just aide-status`: take the current state as the new
+# baseline. SCOPE: all, managed (/etc, ESP, /usr, /bin, Home Manager links)
+# or protected (SSH keys, machine-id, sudoers, real rc/autostart files).
+#
+# Accept the current state as the AIDE baseline (all, managed or protected)
+aide-accept SCOPE="all":
+    sudo aide-integrity accept {{quote(SCOPE)}}
+
+# Malware scanner (modules/security/malware-scanner.nix): monitor and boot-scan
+# timer state, then this boot's boot-scan log.
+#
+# Show malware scanner status and this boot's boot-scan result
+malware-status:
+    -systemctl status malware-monitor malware-scan-boot.timer --no-pager
+    -journalctl -u malware-scan-boot -b --no-pager | tail -30
 
 # Compare the running system against a built ./result with nvd (friendlier
 # output than `nix store diff-closures`). Run `just build` first.

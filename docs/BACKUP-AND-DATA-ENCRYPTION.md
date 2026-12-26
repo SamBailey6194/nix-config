@@ -340,7 +340,10 @@ Write both UUIDs down. Then create the drive's subvolumes and restore into them
    file, and push them, so a fresh clone or another machine builds the same
    layout.
 5. **Back up the LUKS header after enrolling**, because enrolment adds a token
-   to the header. Encrypt it and keep it off the drive itself, on USB:
+   to the header. Encrypt it and keep it off the drive itself, on USB. The
+   easy path, once `security.luksBackupUsb` is on: mount the KEYS stick and run
+   `just luks-backup-usb` (every LUKS device, date-stamped, checked), then
+   `just luks-header-verify` (docs/SECURITY-HARDENING.md). By hand:
 
    ```sh
    sudo -i

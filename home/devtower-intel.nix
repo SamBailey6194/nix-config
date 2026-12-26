@@ -69,10 +69,20 @@ in
   ] (_: lib.mkForce "brave-browser.desktop");
   home.sessionVariables.BROWSER = lib.mkForce "brave";
 
-  # Desktop: never dim, lock or blank on idle. hypridle keeps running for the
-  # manual paths only - its lock_cmd serves SUPER+CTRL+L (loginctl
-  # lock-session) and before_sleep_cmd still locks ahead of a manual suspend.
-  services.hypridle.settings.listener = lib.mkForce [ ];
+  # Desktop: lock after 10 minutes idle, but never dim, blank or sleep. The
+  # lock is only hyprlock over the running session, so agents, shell scripts,
+  # builds, llama-swap and every other running task carry on while it is
+  # locked. Nothing on this host suspends on idle: this replaces the shared
+  # dim/lock/DPMS listeners with a single lock listener, and logind's
+  # IdleAction is "ignore" (hosts/devtower-intel/default.nix). Suspend stays
+  # manual only (SUPER+CTRL+S, lock-and-suspend). SUPER+CTRL+L still locks at
+  # once, and before_sleep_cmd still locks ahead of a manual suspend.
+  services.hypridle.settings.listener = lib.mkForce [
+    {
+      timeout = 600; # 10 minutes
+      on-timeout = "loginctl lock-session";
+    }
+  ];
 
   # Zed's remote server, for laptop-intel's Zed remote projects over the
   # wg-laptop tunnel (home/modules/editor.nix, ssh_connections). Zed looks for

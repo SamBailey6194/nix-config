@@ -181,9 +181,11 @@ in
       # firewall opens it only on wg-laptop (allowedTCPPorts above): an extra
       # Port line rather than services.openssh.ports, whose openFirewall would
       # open it on every interface. sshd still listens on every address, and
-      # nixos-fw accepts anything from its trusted interfaces (tailscale0, lo)
-      # before any per-port rule, so the mangle rules below drop TCP 2222 that
-      # did not arrive on wg-laptop.
+      # nixos-fw accepts anything from its trusted interface (lo), and
+      # tailscaled's own ts-input chain accepts tailscale0, before any per-port
+      # rule. tailscale.nix's tailnet allow-list now drops 2222 on tailscale0
+      # too, but it is skipped when it fails to load, so the mangle rules
+      # below still drop TCP 2222 that did not arrive on wg-laptop.
       #
       # mkAfter, as one string: "Port" must come before any Match line, and
       # everything after "Match" belongs to that block until the next Match, so
@@ -230,7 +232,7 @@ in
       networking.firewall.extraStopCommands = lib.mkIf useIptables jailFwRemove;
       warnings = lib.optional (!useIptables) (
         "laptop-tunnel: nftables is enabled, so TCP ${toString sftpPort} (the SFTP jail) is not\n"
-        + "restricted to wg-laptop; trusted interfaces (tailscale0, lo) also reach it.\n"
+        + "restricted to wg-laptop; lo and (with the tailnet allow-list off under nftables) tailscale0 also reach it.\n"
       );
 
       # A real file (mode), root-owned, as NixOS does for authorized_keys.d:

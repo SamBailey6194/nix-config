@@ -17,7 +17,8 @@ runCommand "refind-theme" {
 
   # Big OS icons at 256px, tool icons at 96px (big_icon_size/small_icon_size)
   render -w 256 -h 256 $src/os_win.svg $out/icons/os_win.png
-  for icon in func_shutdown func_reset func_firmware func_about tool_shell; do
+  render -w 256 -h 256 $src/os_ventoy.svg $out/icons/os_ventoy.png
+  for icon in func_shutdown func_reset func_firmware func_about tool_shell tool_memtest; do
     render -w 96 -h 96 $src/$icon.svg $out/icons/$icon.png
   done
 

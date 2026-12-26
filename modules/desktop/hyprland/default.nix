@@ -1,4 +1,4 @@
-{ config, pkgs, inputs, ... }:
+{ config, lib, pkgs, inputs, ... }:
 
 {
   imports = [
@@ -142,6 +142,16 @@
   services.dbus.enable = true;
   services.udisks2.enable = true;
   services.gvfs.enable = true;
+
+  # /mnt/usb: removable drives, as udiskie mounts them on plug-in (udisks2
+  # mounts under /run/media/<user>/<label>; it has no setting for another
+  # base). A link rather than a second mount, so udiskie's notifications, tray
+  # icon and LUKS prompts stay. Dangling until the first drive is mounted
+  # (udisks2 creates the directory then). `just usb-eject` unmounts and powers
+  # a drive off. Only on a host with one login user, whose drives these are.
+  systemd.tmpfiles.rules =
+    let users = builtins.attrNames (lib.filterAttrs (_: u: u.isNormalUser) config.users.users);
+    in lib.optional (builtins.length users == 1) "L+ /mnt/usb - - - - /run/media/${builtins.head users}";
 
   # Polkit (for privilege escalation)
   security.polkit.enable = true;

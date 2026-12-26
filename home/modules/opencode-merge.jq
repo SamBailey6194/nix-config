@@ -33,13 +33,15 @@
 # directories, put first when no identical rule exists, so later user rules
 # (last match wins) can still make exceptions. v1 keys only where unset; v1
 # names the shell action "bash".
-| ($d.securityPermissions // []) as $security
+# $d.localPermissions (only on a host with the single-slot local provider):
+# a subagent deny, merged the same way; v1 names that action "task".
+| (($d.securityPermissions // []) + ($d.localPermissions // [])) as $security
 | (if (.permissions | type) == "array" then
      .permissions as $have
      | .permissions = [$security[] | select(. as $r | $have | index([$r]) | not)] + $have
    elif (.permission | type) == "object" then
      reduce $security[] as $r (.;
-       (if $r.action == "shell" then "bash" else $r.action end) as $k
+       ({"shell": "bash", "subagent": "task"}[$r.action] // $r.action) as $k
        | if .permission | has($k) then . else .permission[$k] = $r.effect end)
    else . end)
 # A missing `lsp` gets the defaults; an object gains only the servers it lacks
@@ -58,7 +60,8 @@
     | ($old | del(.command, .args, .url, .type)
        | if (.environment | type) == "object"
          then del(.environment.CONTEXT7_API_KEY, .environment.ELEVENLABS_API_KEY) else . end) as $kept
-    | setpath($sp; $kept + $s.value
+    # `disabled` (optional servers) only where the entry has none of its own.
+    | setpath($sp; $kept + ($s.value | if $kept | has("disabled") then del(.disabled) else . end)
         + (if ($kept.environment | type) == "object"
            then {environment: ($kept.environment + ($s.value.environment // {}))} else {} end))
     | if getpath($sp + ["environment"]) == {} then delpaths([$sp + ["environment"]]) else . end)
@@ -70,6 +73,14 @@
      elif .provider[$d.provider.id]? != null then ["provider", $d.provider.id]
      else ["providers", $d.provider.id] end) as $p
     | (if getpath($p) == null then setpath($p; $d.provider.value) else . end)
+    # Settings the entry lacks (headerTimeout, chunkTimeout, ...) are filled
+    # in; its own values, baseURL included, win. Only a v2 entry, or one that
+    # already has a settings object, gains them: a v1 entry's own shape is
+    # not second-guessed, and a settings that is not an object is left alone.
+    | (getpath($p + ["settings"]) as $own
+       | if ($own | type) == "object" or ($own == null and $p[0] == "providers")
+         then setpath($p + ["settings"]; ($d.provider.value.settings // {}) + ($own // {}))
+         else . end)
     | reduce ($d.provider.value.models | to_entries[]) as $m (.;
         ($p + ["models", $m.key]) as $mp
         | getpath($mp) as $old

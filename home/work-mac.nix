@@ -32,11 +32,7 @@
     # CLI
     gh
     just
-    ripgrep
-    fd
-    bat
     eza
-    fzf
     jq
 
     # JavaScript / TypeScript

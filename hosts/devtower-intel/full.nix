@@ -43,6 +43,16 @@ in
   bootloader.refind = {
     enable = true;
     chainload = true;
+    # Straight to rEFInd: systemd-boot hands over at once with its menu hidden
+    # (hold Space while booting to reach it, the fallback if rEFInd fails).
+    chainloadDefault = true;
+    # Memtest86+ in the tools row, and bootable USB sticks while they are
+    # plugged in. No single named Ventoy entry: the Rescue stick and the new
+    # one share the VTOYEFI label, so the generic scan lists each separately
+    # (as "... from VTOYEFI"); the NixOS installer stick shows as EFIBOOT.
+    memtest = true;
+    usb.enable = true;
+    usb.ventoy = false;
     logLevel = 1;
     maxGenerations = 5;
     inherit flakeRev;

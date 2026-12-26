@@ -41,8 +41,10 @@
 # laptop). The default `model` is set together with the provider, the first
 # time only, and only if no model is set.
 #
-# Changing services.localLlm.host/port later does not rewrite an existing
-# provider entry: update its settings.baseURL, or delete the entry and rebuild.
+# An existing provider entry gains only the settings keys it lacks (the
+# timeouts below, say); keys it already has keep their values. So changing
+# services.localLlm.host/port later does not rewrite its settings.baseURL:
+# update that by hand, or delete the entry and rebuild.
 #
 # Model IDs and context limits come from the same catalog as llama-swap.
 # Missing models are added to an existing provider; the old generated 32K
@@ -60,7 +62,8 @@ let
   toolAction = server: tool: "${server}_${tool}";
   # Managed names OpenCode does not get (e.g. claude-design), removed if present.
   retiredMcp = lib.subtractLists (builtins.attrNames mcp)
-    (builtins.attrNames (import ./mcp-servers.nix { inherit pkgs lib home; all = true; }));
+    (builtins.attrNames (import ./mcp-servers.nix { inherit pkgs lib home; all = true; }))
+    ++ import ./mcp-removed.nix;
 
   llm = if osConfig != null then osConfig.services.localLlm or null else null;
 
@@ -73,7 +76,22 @@ let
     value = {
       name = "llama.cpp (local, one model at a time)";
       package = "@opencode/ai/providers/openai-compatible";
-      settings.baseURL = "http://${llmHost}:${toString llm.port}/v1";
+      settings = {
+        baseURL = "http://${llmHost}:${toString llm.port}/v1";
+        # llama-server runs one slot (--parallel 1 in local-llm.nix), and a
+        # queued request gets no response headers until that slot is free. So
+        # OpenCode's 5-minute default headerTimeout counts time spent waiting
+        # behind another request, not model work: on 2026-12-26 sixteen
+        # requests queued behind long subagent turns were cancelled at exactly
+        # 300 s, retried at the back of the queue, and the session failed.
+        # No stream chunk arrives until prefill ends either, and a cold
+        # prefill of 100-180k tokens (after a model reload, or a prompt cache
+        # eviction) takes 8-27 minutes at 110-220 t/s, past the 15-minute
+        # default chunkTimeout. Both stay finite so a dead server still fails.
+        # Provider-wide settings (OpenCode docs, providers.mdx: Timeouts).
+        headerTimeout = 1800000; # 30 minutes
+        chunkTimeout = 3600000; # 60 minutes
+      };
       models = lib.mapAttrs (id: model: {
         modelID = id;
         inherit (model) name;
@@ -92,11 +110,16 @@ let
 
   defaults = {
     schema = "https://opencode.ai/config.json";
+    # Optional servers (mcp-servers.nix) are defined with `disabled = true`:
+    # no connection and no prompt tokens until a project's
+    # .opencode/opencode.json switches one on (mcp-project.py). The merge sets
+    # `disabled` only where the entry has none, so a global choice sticks.
     servers = lib.mapAttrs (_: server:
-      if server ? url then { type = "remote"; inherit (server) url; }
+      (if server ? url then { type = "remote"; inherit (server) url; }
       else { type = "local"; inherit (server) command; timeout = 120000; }
         # OpenCode's name for a local server's variables.
-        // lib.optionalAttrs (server ? env) { environment = server.env; }
+        // lib.optionalAttrs (server ? env) { environment = server.env; })
+      // lib.optionalAttrs (server.optional or false) { disabled = true; }
     ) mcp;
     remove = retiredMcp;
     provider = if localProvider == { } then null else localProvider;
@@ -114,6 +137,19 @@ let
     # where unset. `opencode --auto` approves every ask.
     securityPermissions = map (action: { inherit action; resource = "*"; effect = "ask"; })
       [ "shell" "webfetch" "websearch" "external_directory" ];
+    # Subagents always run in the background, so the parent keeps sending
+    # requests while they work. On the single llama-server slot that puts
+    # several conversations in turn on one slot, each evicting the others'
+    # state, and the parent's requests queue behind multi-minute subagent
+    # turns (on 2026-12-26 two explore subagents held the slot for 6-12
+    # minutes a turn and re-prefilled 30k tokens each time, because their
+    # state had been evicted). Only where the local provider is configured;
+    # merged like securityPermissions, so a later user rule such as
+    # `{ action = "subagent"; resource = "explore"; effect = "allow"; }`
+    # still wins (last match). Global rules come before agent rules, and the
+    # built-in Build agent adds no subagent rule of its own.
+    localPermissions = lib.optionals (localProvider != { })
+      [ { action = "subagent"; resource = "*"; effect = "deny"; } ];
     # Per-tool rules for shared servers that declare `tools` (mcp-servers.nix).
     # OpenCode allows any tool no rule covers, so only `ask` is written; the
     # last matching rule wins, so the merge moves these to the end, after any

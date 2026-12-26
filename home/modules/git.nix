@@ -17,9 +17,8 @@
       core = {
         editor = "zeditor --wait";
         autocrlf = "input";
-        # -F quits if output fits one screen, -R keeps colours,
-        # -X leaves the output on screen after quitting
-        pager = "less -FRX";
+        # core.pager is delta (programs.delta below), which hands off to
+        # less -FRX itself.
       };
 
       # Init settings
@@ -64,6 +63,14 @@
         conflictstyle = "diff3";
       };
 
+      # difftastic as a structural difftool, beside delta as the pager:
+      #   git dft [args]    diff by syntax tree (moved/reformatted code is not noise)
+      #   git dlog [args]   log -p with difftastic
+      difftool = {
+        prompt = false;
+        difftastic.cmd = ''difft "$LOCAL" "$REMOTE"'';
+      };
+
       # Aliases
       alias = {
         st = "status";
@@ -75,6 +82,8 @@
         unstage = "reset HEAD --";
         amend = "commit --amend --no-edit";
         undo = "reset --soft HEAD~1";
+        dft = "difftool --tool=difftastic";
+        dlog = "!git -c diff.external=difft log -p --ext-diff";
       };
     };
   };
@@ -82,7 +91,31 @@
   # `git init-remote <url> [dir]`: init with the remote's object format
   # (sha1/sha256) and add it as origin. Git runs git-<name> from PATH as a
   # subcommand.
+  # delta: git's pager and interactive diff filter. Syntax-highlighted,
+  # side-by-side diffs with line numbers; n / N jump between files.
+  # Narrow tmux panes: DELTA_FEATURES=-side-by-side git diff (one column).
+  programs.delta = {
+    enable = true;
+    enableGitIntegration = true;
+    options = {
+      navigate = true;
+      line-numbers = true;
+      side-by-side = true;
+      hyperlinks = true;
+    };
+  };
+
+  # lazygit: terminal UI for staging hunks, interactive rebase and conflicts,
+  # rendering diffs through delta (lazygit 0.68's git.diffRenderers).
+  programs.lazygit = {
+    enable = true;
+    settings.git.diffRenderers = [
+      { type = "stdinFilter"; colorArg = "always"; command = "delta --dark --paging=never"; }
+    ];
+  };
+
   home.packages = [
+    pkgs.difftastic
     (pkgs.writeShellApplication {
       name = "git-init-remote";
       runtimeInputs = [ pkgs.git pkgs.coreutils pkgs.gnugrep ];

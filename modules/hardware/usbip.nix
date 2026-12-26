@@ -11,7 +11,8 @@
 # No firewall port is opened anywhere: the only path to usbipd is the SSH
 # reverse forward, which the desktop's sshd binds to its loopback
 # (GatewayPorts no). usbipd itself has no listen-address option and binds
-# every interface, and this laptop trusts tailscale0 (and lo) ahead of any
+# every interface, and lo (plus tailscaled's ts-input chain for tailscale0,
+# if the tailnet allow-list in tailscale.nix is off) is accepted ahead of any
 # per-port rule, so its unit is also fenced with IPAddressDeny=any /
 # IPAddressAllow=localhost (eBPF on the unit's cgroup): only loopback peers
 # reach it whatever the firewall or interface. It runs only while
@@ -93,8 +94,8 @@ in
           ExecStart = "${usbip}/bin/usbipd -4 --tcp-port ${toString cfg.server.usbipdPort}";
           Restart = "on-failure";
           # The real fence (see the header): drops traffic from or to any
-          # non-loopback address on this unit's sockets, including the
-          # trusted tailscale0 and this machine's own LAN address.
+          # non-loopback address on this unit's sockets, including
+          # tailscale0 and this machine's own LAN address.
           IPAddressAllow = "localhost";
           IPAddressDeny = "any";
           # usbipd needs root and write access to /sys (usbip_sockfd); keep the

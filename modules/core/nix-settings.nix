@@ -74,11 +74,21 @@
   nixpkgs.config = {
     allowUnfree = true;
     allowBroken = false;
-    # LibreWolf lacks an active nixpkgs committer but remains maintained
-    # upstream — allow it until a new packager adopts it.
+    # LibreWolf was marked insecure in nixpkgs while it lacked an active
+    # committer, although upstream kept releasing it. As of the 16/12/2026
+    # lock (librewolf 162.0.1-1, the same as nixos-unstable and master) it
+    # has maintainers again and carries no knownVulnerabilities, so these
+    # entries currently match nothing. They are kept on purpose: if nixpkgs
+    # marks this exact version insecure again, rebuilds keep working. Each
+    # entry names one version, so after `just update` moves LibreWolf on,
+    # set both strings to the new version (check it with
+    # `nix eval .#nixosConfigurations.devtower-intel.pkgs.librewolf.version`).
+    # An entry for an old version does nothing; it is not a blanket
+    # exemption, and a newly flagged version still stops the build so the
+    # advisory gets read.
     permittedInsecurePackages = [
-      "librewolf-151.0.2-1"
-      "librewolf-unwrapped-151.0.2-1"
+      "librewolf-162.0.1-1"
+      "librewolf-unwrapped-162.0.1-1"
     ];
   };
 
