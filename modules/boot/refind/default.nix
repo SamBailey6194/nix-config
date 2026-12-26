@@ -35,7 +35,8 @@ let
     flakeRev = cfg.flakeRev.text;
     flakeRevDirty = cfg.flakeRev.dirty;
     shellPath = if cfg.shell then "${pkgs.edk2-uefi-shell}/shell.efi" else null;
-    memtestPath = if cfg.memtest then "${pkgs.memtest86plus}/memtest.efi" else null;
+    # The package exposes its EFI image as passthru.efi (mt86plus.efi in 9.x).
+    memtestPath = if cfg.memtest then pkgs.memtest86plus.efi else null;
     usbBoot = cfg.usb.enable;
     ventoy = cfg.usb.enable && cfg.usb.ventoy;
   });
