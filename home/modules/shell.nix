@@ -121,10 +121,6 @@ in
           eval "$(fnm env --use-on-cd)"
         fi
       '')
-      # After every integration (fzf binds CTRL+R too): atuin owns it.
-      (lib.mkOrder 2100 ''
-        bindkey '^R' atuin-search
-      '')
     ];
 
     # Shell aliases
@@ -207,17 +203,23 @@ in
     enable = true;
     enableZshIntegration = true;
     defaultCommand = "fd --type f --hidden --exclude .git";
-    fileWidgetCommand = "fd --type f --hidden --exclude .git";
-    fileWidgetOptions = [ "--preview 'bat --color=always --style=numbers --line-range=:300 {}'" ];
+    fileWidget = {
+      command = "fd --type f --hidden --exclude .git";
+      options = [ "--preview 'bat --color=always --style=numbers --line-range=:300 {}'" ];
+    };
+    # CTRL+R belongs to atuin (below): fzf binds no history widget.
+    historyWidget.command = "";
     # Inside tmux the pickers open as a centred tmux popup over the pane; in a
     # plain kitty window (no $TMUX) they stay inline below the prompt.
     tmux = {
       enableShellIntegration = true;
       shellIntegrationOptions = [ "-p 80%,60%" ];
     };
-    changeDirWidgetCommand = "fd --type d --hidden --exclude .git";
-    # eza comes with the dev stage; plain ls before that
-    changeDirWidgetOptions = [ "--preview '(eza --tree --level=2 --color=always {} 2>/dev/null || ls -A {}) | head -100'" ];
+    changeDirWidget = {
+      command = "fd --type d --hidden --exclude .git";
+      # eza comes with the dev stage; plain ls before that
+      options = [ "--preview '(eza --tree --level=2 --color=always {} 2>/dev/null || ls -A {}) | head -100'" ];
+    };
   };
 
   programs.zoxide = {

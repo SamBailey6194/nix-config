@@ -182,6 +182,24 @@ access. Hugging Face's malware scan skips files over 2GB. The defences here:
 Not `ProtectClock` or `PrivateDevices` on llama-swap: either installs a device
 allow list, which would cut llama-server off from `/dev/nvidia*`.
 
+**Where the cache lives on devtower-intel:** `/var/cache/local-llm-models` is
+the `@llm-models` subvolume on the 1.8TB store SSD (`hosts/devtower-intel/
+data-drives.nix`, 200G simple-quota cap in `disks.nix`), not the 256GB system
+drive. Created once, before the rebuild that mounts it:
+
+```bash
+just llama-stop
+sudo mkdir -p /mnt/store-top
+sudo mount -o subvolid=5 /dev/mapper/cryptstore /mnt/store-top
+sudo btrfs subvolume create /mnt/store-top/@llm-models
+sudo cp -a /var/cache/local-llm-models/. /mnt/store-top/@llm-models/   # keep what is fetched
+sudo umount /mnt/store-top
+sudo rm -rf --one-file-system /var/cache/local-llm-models/huggingface  # the old copy on the system drive
+just rebuild
+findmnt /var/cache/local-llm-models                                     # cryptstore[/@llm-models]
+just llama-verify
+```
+
 **Moving to the separate cache** (December 2026): models fetched before it
 sit in llama-swap's old cache, `/var/cache/private/llama-swap`, which nothing
 reads any more. Fetch each model again (`just llama-fetch MODEL`; Qwen3.6 is

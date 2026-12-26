@@ -31,9 +31,10 @@
   # data-drives.nix once dataDrives.store is filled in, so changing a cap is a
   # single number here and a rebuild.
   storeQuotas = {
-    docker = "950G"; # @docker  -> /var/lib/docker
+    docker = "750G"; # @docker  -> /var/lib/docker (950G until the model cache took 200G)
     vm = "450G"; # @vm      -> /var/lib/libvirt/images
     clients = "400G"; # @clients -> /srv/clients
+    llm = "200G"; # @llm-models -> /var/cache/local-llm-models (pinned GGUF cache)
   };
 
   # The two 4TB hard drives, each a VeraCrypt volume with NTFS inside, shared

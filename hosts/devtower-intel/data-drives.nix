@@ -48,6 +48,7 @@ let
     { path = "/var/lib/docker"; limit = disks.storeQuotas.docker; }
     { path = "/var/lib/libvirt/images"; limit = disks.storeQuotas.vm; }
     { path = "/srv/clients"; limit = disks.storeQuotas.clients; }
+    { path = "/var/cache/local-llm-models"; limit = disks.storeQuotas.llm; }
   ];
 
   initrdLuks = name: {
@@ -109,6 +110,23 @@ in
       fileSystems."/var/lib/docker" = lib.mkForce (subvol "store" "@docker" storeMountOpts);
       fileSystems."/var/lib/libvirt/images" = subvol "store" "@vm" storeMountOpts;
       fileSystems."/srv/clients" = subvol "store" "@clients" storeMountOpts;
+      # The local models' pinned GGUF cache (modules/software/local-llm.nix):
+      # tens of GB per model, too much for the 256GB system drive. Same path,
+      # so the module needs no change. The fetch and verify units and
+      # llama-swap require the mount, so a missing store fails them rather
+      # than filling the root drive. Created once by hand (docs/LOCAL-LLM.md).
+      fileSystems."/var/cache/local-llm-models" = subvol "store" "@llm-models" storeMountOpts;
+      # Only where the units exist (dev stage and up): a lone unitConfig
+      # would otherwise create an empty template unit on the minimal stage.
+      systemd.services."local-llm-fetch@" = lib.mkIf (config.services.localLlm.serverEnable or false) {
+        unitConfig.RequiresMountsFor = [ "/var/cache/local-llm-models" ];
+      };
+      systemd.services."local-llm-verify@" = lib.mkIf (config.services.localLlm.serverEnable or false) {
+        unitConfig.RequiresMountsFor = [ "/var/cache/local-llm-models" ];
+      };
+      systemd.services.llama-swap = lib.mkIf (config.services.llama-swap.enable or false) {
+        unitConfig.RequiresMountsFor = [ "/var/cache/local-llm-models" ];
+      };
 
       systemd.services.docker = lib.mkIf config.virtualisation.docker.enable {
         unitConfig.RequiresMountsFor = [ "/var/lib/docker" ];
@@ -144,7 +162,7 @@ in
         '';
       };
 
-      # One btrfs filesystem behind all three mounts: scrub it once.
+      # One btrfs filesystem behind all four mounts: scrub it once.
       services.btrfs.autoScrub.fileSystems = [ "/srv/clients" ];
     })
 
