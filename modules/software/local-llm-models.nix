@@ -199,16 +199,17 @@
   # small, fast model for emails, docs, research and first-pass summaries.
   # Vendor's own GGUF; Q6_K is their recommended, quantisation-aware file.
   # Native context 512k, but every token is cached in 44 layer passes
-  # (~88KiB/token at q8_0), so 64k (the vendor's -c) is ~5.5GiB. Small enough
-  # to keep the KV cache on the GPU: --kv-offload undoes the module-wide
-  # --no-kv-offload (the later flag wins). English/Chinese; Apache-2.0.
+  # (~88KiB/token at q8_0). Served at 32k so weights and KV cache both fit on
+  # the GPU: at the vendor's 64k (~5.5GiB of cache) --fit pushed layers to the
+  # CPU and decode fell to 8 t/s. llm-bench 2026-12-27, KV on the GPU
+  # (--kv-offload undoes the module-wide --no-kv-offload), 2048/512 batches:
+  # 32k fit = prefill 2640 / decode 76.5 t/s empty, 866 / 36.7 at 16k, the
+  # same as forcing every layer onto the GPU. English/Chinese; Apache-2.0.
   "nanbeige4.3-3b" = {
     name = "Nanbeige4.3 3B (Q6_K)";
     repo = "Nanbeige/Nanbeige4.3-3B-GGUF";
     file = "Nanbeige4.3-3B-Q6_K.gguf";
-    contextSize = 65536;
-    # 2048/512 batches from the Qwen3.6 bench speed up prefill; not yet
-    # benchmarked on this model.
+    contextSize = 32768;
     extraArgs = [ "--kv-offload" "--batch-size" "2048" "--ubatch-size" "512" ];
     revision = "fe50591c889c2beeb957f0bc39a9bec23783846f";
     files = {
