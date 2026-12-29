@@ -10,10 +10,7 @@
 {
   cargo-nextest,
   maturin,
-  rust-bindgen,
-  rust-bindgen-unwrapped,
   fetchFromGitHub,
-  fetchCrate,
   rustPlatform,
 }:
 
@@ -41,16 +38,6 @@ let
       }
       // extra
     );
-
-  bindgen-unwrapped = bump rust-bindgen-unwrapped rec {
-    version = "0.73.2";
-    src = fetchCrate {
-      pname = "bindgen-cli";
-      inherit version;
-      hash = "sha256-9RAgvrLO0Z2pu89ANmsolZjpNuRkm1jwxtXsNzpGi6w=";
-    };
-    cargoHash = "sha256-BRHAzgSbBYSJKThws/RcbCqwnNBbdzC7O8hHcdlguPo=";
-  };
 in
 {
   cargo-nextest = bump cargo-nextest rec {
@@ -67,16 +54,13 @@ in
   # Only the CLI on PATH. rustPlatform.maturinBuildHook (nixpkgs Python
   # packaging) keeps nixpkgs' own maturin.
   maturin = bump maturin rec {
-    version = "1.16.0";
+    version = "1.17.3";
     src = fetchFromGitHub {
       owner = "PyO3";
       repo = "maturin";
       tag = "v${version}";
-      hash = "sha256-Bqqq+oVivqrpbEXoWRwMQ6slefnPcEGSnLRXy5SIyys=";
+      hash = "sha256-XIRkztLJB3UC3OpnmvLQRghye6g1Z5VinTDKLL6vT4Y=";
     };
-    cargoHash = "sha256-Ch2FOMk7KkZrb+iqJeUI0NfHltEI2sXpGkT0m6jnbp0=";
+    cargoHash = "sha256-PrOfYWJrePIPGUZjp+ZeXEM2YdjP//VcIgVQSVWsK+A=";
   };
-
-  # The wrapper adds the libc/libc++ include flags; re-wrap the bumped binary.
-  rust-bindgen = rust-bindgen.override { rust-bindgen-unwrapped = bindgen-unwrapped; };
 }

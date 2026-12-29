@@ -115,7 +115,8 @@
 #
 # UV_CONSTRAINT is `--constraints` as an environment variable. Rechecked against
 # uv 0.13.13 (21/12/2026; each subcommand's --help, plus a probe constraint
-# applied through this wrapper), it is read by `uv pip install`, `uv pip
+# applied through this wrapper) and uv 0.14.0 (29/12/2026; --help, unchanged),
+# it is read by `uv pip install`, `uv pip
 # compile`, `uv pip sync`, `uv tool run` (and so `uvx`), `uv tool install` and
 # `uv add` — which covers the uvx path an MCP server is spawned on, and every
 # ad-hoc `uvx --from ... python`. `uv add` honours it while resolving but does

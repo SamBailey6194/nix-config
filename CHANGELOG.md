@@ -61,6 +61,8 @@
 ### Changed
 - **Gecko proxy policies**: `.ddev.site` added to `Proxy.Passthrough` in Firefox Developer Edition, LibreWolf and Zen, matching Brave's `ProxyBypassList`. Squid previously answered DDEV sites with "Access Denied". The proxy and its lock are unchanged; the policy hashes change, so the squid-digest watcher reports the rebuild
 - **devtower-intel data volume at F:**: `davinciDriveLetter = "f"`, the letter Windows VeraCrypt mounts the WD at, so Affinity's Wine prefix maps `f:` to `/mnt/data`. The Windows checklist and Resolve notes record the Personal and Business libraries, the SSD-first Media Storage and the `F:\` mapped mount, with the Windows half still to do
+- **Flake inputs updated** (29/12/2026): nixpkgs (nixos-unstable) 16/12 -> 28/12 (uv 0.14.0, antigravity-cli 1.6.2, electron 45.8.2), home-manager, Hyprland, nix-darwin, zen-browser, affinity-nix, claude-code-nix and codex-cli-nix
+- **Pinned packages**: copier 9.19.1 -> 9.19.3 (GHSA-9chr-p9rw-f6j4, GHSA-gphj-7pjm-g589, GHSA-6v92-69x2-366q), maturin 1.16.0 -> 1.17.3, replit-desktop 1.1.37 -> 1.1.39, pymobiledevice3 11.80.0 -> 11.84.0. The rust-bindgen and cargo-cyclonedx overrides are gone: nixpkgs now has the same version (and, for cargo-cyclonedx, the fixed source hash)
 - **`pkgs/uv-manylinux.nix`**: `patchright` constraint 1.61.2 -> 1.63.0. Scrapling 0.4.15's `fetchers` extra needs `patchright>=1.62.1`, so 1.61.2 made `scrapling[ai]` unresolvable; 1.63.0 asks for exactly the 1.63.0 bundle's revisions (chromium 1243, firefox 1543, webkit 2359, ffmpeg 1011)
 
 ### Fixed

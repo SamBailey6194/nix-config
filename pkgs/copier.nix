@@ -9,7 +9,7 @@
 { copier, fetchFromGitHub }:
 
 copier.overridePythonAttrs (old: rec {
-  version = "9.19.1";
+  version = "9.19.3";
 
   src = fetchFromGitHub {
     owner = "copier-org";
@@ -19,7 +19,7 @@ copier.overridePythonAttrs (old: rec {
     postFetch = ''
       rm $out/tests/demo/doc/ma*ana.txt
     '';
-    hash = "sha256-ekxe6pnbbAf5Lp1MfZyhAYtQoMtQPaBdgNLjxs9DXm0=";
+    hash = "sha256-pwQvs17QD22lTJHhjnQaim6A6T3mCE2iUnpByhrcOIA=";
   };
 
   env = (old.env or { }) // {

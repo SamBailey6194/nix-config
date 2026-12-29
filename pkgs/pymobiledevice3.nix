@@ -46,7 +46,7 @@
 }:
 
 let
-  version = "11.80.0";
+  version = "11.84.0";
   uv = callPackage ./uv-manylinux.nix { };
 in
 (writeShellApplication {

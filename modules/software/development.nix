@@ -22,20 +22,9 @@ let
   # copier, ahead of nixpkgs; see pkgs/copier.nix
   copier = pkgs.callPackage ../../pkgs/copier.nix { };
 
-  # cargo-nextest, rust-bindgen and maturin, ahead of nixpkgs; see
+  # cargo-nextest and maturin, ahead of nixpkgs; see
   # pkgs/cargo-tools.nix
   cargoTools = pkgs.callPackage ../../pkgs/cargo-tools.nix { };
-
-  # TEMPORARY: upstream's cargo-cyclonedx-0.5.10 tag tarball changed after
-  # nixpkgs pinned it, so nixpkgs' source hash no longer matches and the whole
-  # system build fails. The hash below is the one nixpkgs PR #589378 ("fix
-  # build") moves to; cargoHash is unchanged there. Delete this binding once
-  # that PR reaches the locked nixpkgs (the `with pkgs;` name then applies).
-  cargo-cyclonedx = pkgs.cargo-cyclonedx.overrideAttrs (prev: {
-    src = prev.src.overrideAttrs {
-      outputHash = "sha256-Ne+oufpXfI19KwRjnBAPeSM65ja+5O26+Yl8e+DUsjM=";
-    };
-  });
 
   # Virtual Pixel 8 Pro (Android 17, Google Play) for testing APKs without a
   # phone. See pkgs/android-emulator.nix.
@@ -307,7 +296,7 @@ in
     geckodriver         # WebDriver for wasm-bindgen-test and browser tests;
                         #   drives firefox-devedition (point a project's
                         #   webdriver.json "binary" at it)
-    cargoTools.rust-bindgen # bindgen CLI (C headers -> Rust FFI bindings)
+    rust-bindgen # bindgen CLI (C headers -> Rust FFI bindings)
     cargoTools.maturin # build/publish PyO3 Rust crates as Python wheels
 
     # PHP — used by DDEV projects and Blade templates
