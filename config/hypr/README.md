@@ -129,9 +129,6 @@ simply never matches its rule.
 | `44-50`   | Spare (keyed; overflow never uses them)                  | —                                                       |
 | `51+`     | Unassigned windows, each on the first free workspace     | Catch-all + overflow handler (`70-windowrules.lua`)     |
 
-Affinity is still installed on devtower-intel (its `SUPER + D/P/B` keys
-remain) but has no workspace, so it opens on 51+.
-
 The "Assigned by" column is the **mechanism**, not the trigger — the two are
 worth keeping apart:
 
@@ -194,7 +191,7 @@ worth keeping apart:
 monitors. It keeps its ws1 dashboard (the keybind sheet beside btop);
 `SUPER + Escape` jumps back to it and reopens a closed pane. Everything else
 follows the shared map. laptop-intel is a thin client: it does not install
-LibreOffice, the Craft suite, Affinity or the media extras, so those
+LibreOffice, the Craft suite or the media extras, so those
 workspaces simply stay empty there.
 
 ### devtower-intel

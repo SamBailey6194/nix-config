@@ -4,7 +4,6 @@
   # STAGE 5: CREATIVE SOFTWARE (framework)
   # Adds: DaVinci Resolve Studio + Blender
   # AMD Radeon GPU supports DaVinci Resolve Studio via Rusticl
-  # Affinity Apps via affinity-nix (Wine-based)
 
   imports = [
     # Previous stages
@@ -57,10 +56,6 @@
     tree
     btop
     fastfetch
-    # Affinity Apps (via overlay — see nix-settings.nix)
-    affinity-designer
-    affinity-photo
-    affinity-publisher
   ];
 
   # Enable zsh

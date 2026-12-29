@@ -58,15 +58,15 @@ in
     options = [ "fmask=0077" "dmask=0077" ];
   };
 
-  # Shared media/project files (DaVinci and Affinity): retain NTFS so Windows
+  # Shared media/project files (DaVinci): retain NTFS so Windows
   # can access this drive. Never force a mount of a hibernated/dirty volume.
   #
   # norecover: with the default `recover`, ntfs-3g clears an unclean journal and
   # mounts read-write; norecover makes it fall back to a read-only mount instead
   # (boot Windows, let it check the disk, shut down fully). Hibernated / Fast
   # Startup volumes already fall back to read-only.
-  # Mounted at boot rather than x-systemd.automount: Affinity's Wine sandbox
-  # (own mount namespace) and Wine's drive-letter scan need it mounted already.
+  # Mounted at boot rather than x-systemd.automount (originally for Affinity's
+  # Wine sandbox, since removed; kept so the drive is simply there).
   # nofail + the device timeout keep a missing drive from blocking boot.
   # Retired once the WD becomes the VeraCrypt data volume (disks.nix
   # dataPair.data; ./data-pair.nix mounts it at /mnt/data with these options);

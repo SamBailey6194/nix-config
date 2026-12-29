@@ -4,7 +4,6 @@
   # STAGE 5: CREATIVE SOFTWARE (laptop-intel)
   # Adds: GIMP, Inkscape, Krita (Intel UHD Graphics - NO DaVinci Resolve)
   # DaVinci Resolve Studio requires AMD/NVIDIA GPU
-  # Affinity Apps via affinity-nix (Wine-based)
 
   imports = [
     # Previous stages
@@ -62,10 +61,6 @@
     inkscape             # Vector graphics
     krita                # Digital painting
     # kdenlive           # Video editing (lighter than DaVinci)
-    # Affinity Apps (via overlay — see nix-settings.nix)
-    affinity-designer
-    affinity-photo
-    affinity-publisher
   ];
 
   # Enable zsh

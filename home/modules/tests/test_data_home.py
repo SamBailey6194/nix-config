@@ -87,11 +87,11 @@ class FollowersTests(unittest.TestCase):
         self.assertIn('dataDir = if hostMounts ? ${dataHome} then dataHome else davinci;', fm)
         self.assertIn('run = "cd ${dataDir}"', fm)
         # g a: the data volume's business design/ folder, through ~/Data
-        # where bound; DavinciProj (unconverted) keeps g a as at HEAD.
+        # where bound; DavinciProj (unconverted) has no g a since Affinity
+        # went.
         self.assertIn('run = "cd ${dataDir}/business/design"', fm)
-        self.assertIn('run = "cd ${davinci}/Affinity"', fm)
-        self.assertEqual(fm.count('on = [ "g" "a" ]'), 2)
-        self.assertNotIn("/mnt/data/Affinity", fm)
+        self.assertEqual(fm.count('on = [ "g" "a" ]'), 1)
+        self.assertNotIn("Affinity", fm)
 
 
 if __name__ == "__main__":

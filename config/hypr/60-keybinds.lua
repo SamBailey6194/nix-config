@@ -183,16 +183,6 @@ hl.bind(mod .. " + SHIFT + M", hl.dsp.exec_cmd("kitty -e htop"))
 -- Keybinds help
 hl.bind(mod .. " + slash", hl.dsp.exec_cmd("kitty -e less ~/.config/hypr/KEYBINDS.md"))
 
--- Affinity Suite (Wine/Bottles)
--- TODO: Update these commands to match your Wine/Bottles setup.
--- Examples:
---   bottles -b "Affinity Designer 2"
---   wine ~/.wine/drive_c/.../Designer.exe
---   flatpak run com.usebottles.bottles -b AffinityDesigner
-hl.bind(mod .. " + D", hl.dsp.exec_cmd("affinity-designer"))
-hl.bind(mod .. " + P", hl.dsp.exec_cmd("affinity-photo"))
-hl.bind(mod .. " + B", hl.dsp.exec_cmd("affinity-publisher"))
-
 -- ── App launcher: SUPER + A, then one key ─────────────────────────────
 --
 -- Every app in the shared workspace map (00-vars.lua) without a direct key

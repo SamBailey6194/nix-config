@@ -38,12 +38,6 @@
       url = "github:hyprwm/Hyprland";
     };
 
-    # Affinity Apps (Designer, Photo, Publisher)
-    affinity-nix = {
-      url = "github:mrshmllow/affinity-nix";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     # Claude Code CLI (hourly auto-updates)
     claude-code-nix = {
       url = "github:sadjow/claude-code-nix";
@@ -84,7 +78,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, agenix, hyprland, affinity-nix, claude-code-nix, codex-cli-nix, browser_setup, accountability_script, zen-browser, ... }@inputs:
+  outputs = { self, nixpkgs, home-manager, agenix, hyprland, claude-code-nix, codex-cli-nix, browser_setup, accountability_script, zen-browser, ... }@inputs:
   let
     system = "x86_64-linux";
     pkgs = nixpkgs.legacyPackages.${system};
@@ -218,8 +212,7 @@
         ];
       };
 
-      # Stage 5: Creative (GIMP + Affinity - no DaVinci on Intel GPU)
-      # Note: Affinity packages added via inputs.affinity-nix.packages in configuration
+      # Stage 5: Creative (GIMP - no DaVinci on Intel GPU)
       laptop-intel-creative = nixpkgs.lib.nixosSystem {
         specialArgs = { inherit inputs; };
         modules = [
@@ -235,8 +228,7 @@
         ];
       };
 
-      # Stage 6: Full (all software + Affinity + VPN + malware scanner)
-      # Note: Affinity packages added via inputs.affinity-nix.packages in configuration
+      # Stage 6: Full (all software + VPN + malware scanner)
       laptop-intel = nixpkgs.lib.nixosSystem {
         specialArgs = { inherit inputs; };
         modules = [
@@ -314,8 +306,7 @@
         ];
       };
 
-      # Stage 5: Creative (+ DaVinci Resolve Studio, Blender + Affinity)
-      # Note: Affinity packages added via inputs.affinity-nix.packages in configuration
+      # Stage 5: Creative (+ DaVinci Resolve Studio, Blender)
       framework-creative = nixpkgs.lib.nixosSystem {
         specialArgs = { inherit inputs; };
         modules = [
@@ -331,8 +322,7 @@
         ];
       };
 
-      # Stage 6: Full (all software + Affinity + VPN + malware scanner)
-      # Note: Affinity packages added via inputs.affinity-nix.packages in configuration
+      # Stage 6: Full (all software + VPN + malware scanner)
       framework = nixpkgs.lib.nixosSystem {
         specialArgs = { inherit inputs; };
         modules = [
@@ -410,8 +400,7 @@
         ];
       };
 
-      # Stage 5: Creative (+ DaVinci Resolve Studio, Blender, Go XLR + Affinity)
-      # Note: Affinity packages added via inputs.affinity-nix.packages in configuration
+      # Stage 5: Creative (+ DaVinci Resolve Studio, Blender, Go XLR)
       devtower-creative = nixpkgs.lib.nixosSystem {
         specialArgs = { inherit inputs; };
         modules = [
@@ -427,8 +416,7 @@
         ];
       };
 
-      # Stage 6: Full (all software + Affinity + VPN + malware scanner + OpenRGB)
-      # Note: Affinity packages added via inputs.affinity-nix.packages in configuration
+      # Stage 6: Full (all software + VPN + malware scanner + OpenRGB)
       devtower = nixpkgs.lib.nixosSystem {
         specialArgs = { inherit inputs; };
         modules = [

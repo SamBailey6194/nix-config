@@ -1,7 +1,7 @@
 -- Device-specific Hyprland configuration for framework
 -- User: sam-framework
 -- Hardware: AMD Ryzen + Radeon, 64GB RAM
--- Software: DaVinci Resolve Studio, Affinity Apps
+-- Software: DaVinci Resolve Studio
 --
 -- Migrated from framework.conf (hyprlang) to the Hyprland 0.56 Lua config provider.
 -- This file is required LAST, after 00-vars .. 80-autostart, so every call here
@@ -13,8 +13,7 @@
 -- 00-vars.lua (registered by 70-windowrules.lua, keyed by 60-keybinds.lua),
 -- like every device: Resolve 20, comms 11, dev layouts 31-40 and so on.
 -- The old per-device workspace rules (Resolve 5, Affinity 4) were removed
--- because they overrode it; Affinity has no workspace any more and opens on
--- the first free one from 51 up.
+-- because they overrode it; Affinity itself is no longer installed.
 --
 -- ═════════════════════════════════════════════════════════════════════════
 

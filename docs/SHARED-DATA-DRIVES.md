@@ -1,7 +1,7 @@
 # Shared encrypted data drives (VeraCrypt pair)
 
 The two 4TB hard drives hold personal and business documents, photos and
-videos, plus the working files for Affinity, DaVinci Resolve and the Craft
+videos, plus the working files for DaVinci Resolve and the Craft
 apps (PhotoCraft, VectorCraft, ...). Windows (dual-boot on this PC) and NixOS
 both need them, so each one gets a **VeraCrypt** volume with **NTFS** inside,
 and NixOS keeps the second drive as a scheduled one-way mirror of the first.
@@ -40,9 +40,9 @@ The trade-off: anything changed since the last sync exists on the WD only.
 ## How it works
 
 - **The WD is the only drive you work on**, from either OS. Pin it to the same
-  drive letter in Windows (VeraCrypt favourite) so Affinity's linked files and
-  Resolve's mapped mounts resolve on both sides
-  ([DAVINCI-SHARED-DRIVE.md](DAVINCI-SHARED-DRIVE.md#affinity-files)).
+  drive letter in Windows (VeraCrypt favourite) so Resolve's mapped mounts
+  resolve on both sides
+  ([DAVINCI-SHARED-DRIVE.md](DAVINCI-SHARED-DRIVE.md#resolve-projects-and-media)).
 - **The Seagate is written only by the NixOS mirror job.** Don't mount it in
   Windows, or mount it read-only there if you must look at it.
 - **Unlocking.** VeraCrypt volumes have no TPM2 support.
@@ -78,7 +78,7 @@ miss the `business/` rule.
 ├── business/
 │   ├── docs/        documents, decks, spreadsheets, PDFs (working and finished)
 │   ├── assets/      logos, brand marks, fonts, icons, reusable graphics
-│   ├── design/      image and design working files (Affinity, Craft apps)
+│   ├── design/      image and design working files (Craft apps)
 │   ├── film/
 │   │   ├── resolve-library/   this area's Resolve project library (disk database)
 │   │   ├── projects/          FilmCraft and EffectCraft project files
@@ -101,7 +101,6 @@ miss the `business/` rule.
 | App | Working files | Finished form |
 | --- | --- | --- |
 | WordCraft, DeckCraft, GridCraft, PdfCraft | `docs/` | `docs/` (office files are their own output) |
-| Affinity (Designer, Photo, Publisher) | `design/` | `photos/`, or `assets/` for reusable graphics |
 | PhotoCraft, VectorCraft, LightCraft, DesignCraft, FigCraft, CADCraft | `design/` | `photos/`, or `assets/` for reusable graphics |
 | Logos, brand marks, fonts, icons | `assets/` (sources and exports) | `assets/` |
 | DaVinci Resolve | `film/resolve-library/`, `film/media/`, `film/renders/` | `videos/` |
@@ -113,16 +112,12 @@ miss the `business/` rule.
   and media paths still resolve. Move them into an area from inside Resolve,
   not with a file manager
   ([DAVINCI-SHARED-DRIVE.md](DAVINCI-SHARED-DRIVE.md#moving-projects-into-an-area)).
-  There is no `Affinity/` folder on the drive; Affinity files start in
-  `<area>/design/`.
 - **Resolve's render cache and optimised/proxy media live on the SSD**, not in
   `film/`: they change constantly, Resolve can rebuild them, and they are slow
   on a hard disk. If any do land on the drive, exclude them from the mirror and
   the backups.
 - **Same paths on both OSes.** Resolve's mapped mounts (Media Storage) make the
-  Windows drive letter and the Linux `~/Data` path equivalent. Affinity under
-  Wine maps a drive letter to the volume root, so its files are at
-  `<letter>:\<area>\design\...` on Windows and NixOS alike.
+  Windows drive letter and the Linux `~/Data` path equivalent.
 
 Git repositories are not kept here; they live on the SSD in `~/Repos` (see
 [Repos on the SSD, media on ~/Data](#repos-on-the-ssd-media-on-data)); only
@@ -152,14 +147,7 @@ bind mount has no link to resolve, so `~/Data` counts as inside.
   leaving files on `/home` that the WD would later hide. Starting `/mnt/data`
   by hand later binds `~/Data` as well, and stopping it unbinds `~/Data`
   first.
-- **Wine and Resolve paths.** Affinity's drive letter maps the drive root
-  (`/mnt/data`, also reached through `~/DavinciProj`, a link to it). Wine
-  finds the letter by comparing each folder on the path with the drive root
-  (device and inode), and `~/Data` is the root itself rather than a link, so
-  `~/Data/business/design` (Yazi `g a`) should save as
-  `<letter>:\business\design\...` too; check the first save in Affinity's
-  Resource Manager, and use `/mnt/data/...` if it shows `Z:\home\...`. In
-  Resolve, map `~/Data` to the Windows letter
+- **Resolve paths.** In Resolve, map `~/Data` to the Windows letter
   ([DAVINCI-SHARED-DRIVE.md](DAVINCI-SHARED-DRIVE.md#resolve-projects-and-media)).
 - **Scanned and copied once.** Jobs that walk `/home` skip `~/Data` (see
   [NixOS configuration](#nixos-configuration)), so the 4TB are not read twice.
@@ -189,7 +177,7 @@ a second copy of it somewhere else (encrypted off-site, for example) first.
 
 ### 1. Copy DavinciProj to the archive drive (NixOS)
 
-Shut Windows down fully first. Close Resolve and Affinity, and mount the drive
+Shut Windows down fully first. Close Resolve, and mount the drive
 read-only so nothing changes after the copy. NTFS-3G can't switch a mount to
 read-only in place (`remount,ro` fails), so unmount it and mount it again:
 
@@ -410,7 +398,7 @@ stays until the Seagate is switched on).
    always had (VeraCrypt formatted inside it); the Seagate's is the new
    partition from step 4.
 
-5. **Rebuild for the next boot and reboot**, with Resolve and Affinity closed.
+5. **Rebuild for the next boot and reboot**, with Resolve closed.
    `data-pair.nix` is a new file, and a Git flake can't see untracked files,
    so `git add` it first:
 
@@ -473,7 +461,7 @@ Install VeraCrypt in Windows first (Windows only; NixOS doesn't need it).
    then **Favorites → Add Mounted Volume to Favorites**: tick "Mount selected
    volume upon logon" and give it the label `Data`.
 3. Don't add the Seagate: only NixOS writes the mirror.
-4. Open a project in Resolve and in Affinity to check their paths resolve,
+4. Open a project in Resolve to check its paths resolve,
    then shut Windows down fully.
 
 ## NixOS configuration
@@ -520,14 +508,11 @@ the Seagate being both `dataDrives.archive` (LUKS) and `dataPair.mirror`.
   at shutdown the drive is unmounted before it is closed. The generators'
   own ordering, through `blockdev@dev-mapper-<name>.target`, does nothing
   here: that template is not installed (`LoadState=not-found`).
-  - `/mnt/data` is mounted at boot, not automounted: Affinity's Wine sandbox
-    and Wine's drive-letter scan need it mounted already.
+  - `/mnt/data` is mounted at boot, not automounted.
   - `/mnt/data-mirror` is `noauto`; its NTFS-3G process runs at idle I/O
     priority and nice 19.
 - **Home:** `davinci` in `home/devtower-intel.nix` becomes `/mnt/data` once
-  `dataPair.data` is filled in, so `~/DavinciProj` and the Affinity
-  drive-letter mapping (`davinciDriveLetter`, the letter of the VeraCrypt
-  favourite) follow it; the letter maps the volume root. Yazi's `g D`
+  `dataPair.data` is filled in, so `~/DavinciProj` follows it. Yazi's `g D`
   (`home/modules/file-manager.nix`) goes to `~/Data` where the host binds it
   (otherwise to `/mnt/data`), and `g a` to `business/design` under the same
   path, on any host that mounts `/mnt/data`.

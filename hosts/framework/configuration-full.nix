@@ -223,12 +223,6 @@
 
       # Claude Code Nix Package
       claude-code
-    ]
-    ++ [
-      # Affinity Apps (via overlay — see nix-settings.nix)
-      affinity-designer
-      affinity-photo
-      affinity-publisher
     ];
 
   # Enable zsh

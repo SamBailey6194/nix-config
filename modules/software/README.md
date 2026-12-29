@@ -52,7 +52,6 @@ The `creative.nix` module is **only imported on devices with dedicated AMD GPUs*
 - **Video Editing**: DaVinci Resolve Studio (requires AMD GPU)
 - **3D Graphics**: Blender
 - **Audio Production**: Reaper DAW
-- **Affinity Apps**: Designer, Photo, Publisher (installed per host via the affinity-nix overlay; not on laptop-intel's full config)
 
 ## ArtCraft Craft Apps
 
@@ -62,9 +61,9 @@ upstream Linux x86_64 AppImages on GitHub (`storytold/<app>`) with
 `appimageTools.wrapType2`. Each package installs the upstream `.desktop` entry,
 hicolor icons, MIME types and AppStream metainfo.
 
-It is imported wherever the Affinity apps are, i.e. every creative and full
-stage of framework and devtower, and laptop-intel's creative stage (its full
-config, a thin client, drops both). devtower-intel is built from the
+It is imported in every creative and full stage of framework and devtower,
+and in laptop-intel's creative stage (its full config, a thin client, drops
+it). devtower-intel is built from the
 devtower stage files, so `devtower-intel-creative` and `devtower-intel` get
 them too. It is a separate module rather than part of `creative.nix` because
 laptop-intel's creative stage does not import `creative.nix` (no dedicated GPU
@@ -201,7 +200,7 @@ Thin client: office, creative and heavy media work runs on devtower-intel.
   development, media viewers (VLC, MPV, imv, Zathura), meeting-notes
 - Drops (full config): LibreOffice (`software.office.enable = false`), media
   extras (`software.media.extras.enable = false`: GIMP, Spotify, MakeMKV,
-  HandBrake, Audacity), `craft-apps.nix`, Affinity, Inkscape and Krita
+  HandBrake, Audacity), `craft-apps.nix`, Inkscape and Krita
 - NO creative suite (Intel integrated GPU insufficient)
 
 ### Framework (when hardware arrives)

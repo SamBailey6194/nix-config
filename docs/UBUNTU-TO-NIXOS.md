@@ -12,8 +12,8 @@ Read alongside:
   procedure this page plans for.
 - [The live-backup review](LIVE-BACKUP-SCRIPT.md): how the rsync copy you took
   is verified and used during installation.
-- [The shared DavinciProj drive](DAVINCI-SHARED-DRIVE.md): DaVinci Resolve and
-  Affinity files shared with Windows.
+- [The shared DavinciProj drive](DAVINCI-SHARED-DRIVE.md): DaVinci Resolve
+  files shared with Windows.
 
 | Drive / serial | Current use | Filesystem UUID |
 | --- | --- | --- |
@@ -142,8 +142,7 @@ Still to do before erasing anything:
      `accountability_script` are fetched over SSH. The guide's section 7 gives
      the one-off bridge.
    - Only the full stage needs agenix secrets.
-   - DaVinci Resolve Studio and the Affinity apps arrive with the creative
-     stage.
+   - DaVinci Resolve Studio arrives with the creative stage.
    - Confirm boot, LUKS unlocking, NVIDIA, network, backups and retained mounts
      before enabling more workloads.
 7. **Restore selected personal files** into the new home. The uid is already

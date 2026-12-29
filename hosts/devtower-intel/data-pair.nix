@@ -157,9 +157,9 @@ in
     # ── data: WD Blue WD40EZRZ 4TB, the working drive ────────────────────
     # Unlocked after boot from /etc/crypttab (not the initrd: nothing needs it
     # to boot), nofail so a missing drive or a wrong passphrase file never
-    # holds up boot. Mounted at boot rather than automounted: Affinity's Wine
-    # sandbox (own mount namespace) and Wine's drive-letter scan need it
-    # mounted already. If it gave up (drive late, unlock failed), fix that and
+    # holds up boot. Mounted at boot rather than automounted (originally for
+    # Affinity's Wine sandbox, since removed). If it gave up (drive late,
+    # unlock failed), fix that and
     # `sudo systemctl start mnt-data.mount`.
     (lib.mkIf dataOn {
       environment.etc.crypttab.text = cryptLine "cryptdata" "data" "";

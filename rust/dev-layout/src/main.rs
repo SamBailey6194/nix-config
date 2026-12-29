@@ -56,7 +56,7 @@ use colored::Colorize;
 
 /// Default first and last workspace of the generic dev pool. Workspace 1 is the
 /// dashboard, workspace 2 is reserved for the nix-config layout, 6 is mail,
-/// 7-9 are browsers/Affinity/comms and 10 is the catch-all, so the pool is 3-5.
+/// 7-9 are browsers/comms and 10 is the catch-all, so the pool is 3-5.
 /// That is the ten-workspace layout laptop-intel uses.
 ///
 /// The pool used to run 3-6. Workspace 6 was handed to the mail client so that

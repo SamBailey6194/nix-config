@@ -45,7 +45,7 @@ The full layout and what goes where is in [docs/SHARED-DATA-DRIVES.md](docs/SHAR
 ├── business/            # Syntek & company records, client work, accounts
 │   ├── docs/            # Documents, decks, spreadsheets, PDFs (working and finished)
 │   ├── assets/          # Logos, brand marks, fonts, icons, reusable graphics
-│   ├── design/          # Affinity and Craft-app working files
+│   ├── design/          # Craft-app working files
 │   ├── film/            # resolve-library/, projects/, media/, renders/
 │   ├── sound/           # projects/, recordings/
 │   ├── photos/ videos/ audio/   # Finished output, by client or syntek, then family

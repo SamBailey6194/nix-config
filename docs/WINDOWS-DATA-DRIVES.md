@@ -52,8 +52,8 @@ of which Windows VeraCrypt opens.
 
 ## 4. Mount the WD at DavinciProj's letter
 
-1. Note the letter DavinciProj used to have (for example `E:`). Resolve,
-   Affinity and the Craft apps stored their paths with it, so the same letter
+1. Note the letter DavinciProj used to have (for example `E:`). Resolve
+   and the Craft apps stored their paths with it, so the same letter
    keeps old links working. **Write it down**: NixOS needs it too (step 8).
 2. In VeraCrypt choose that letter in the list, then **Select Device…** and
    pick the WD's partition: `\Device\HarddiskN\Partition1`, **3.64TB**. If
@@ -107,9 +107,6 @@ The old library is at `<letter>:\Databases`, its footage in
 
 Done on 17/10/2026 with the letter **F:**.
 
-- `davinciDriveLetter = "f"` in `home/devtower-intel.nix` (lower case, as
-  Wine wants it), so Affinity under Wine sees the drive at the same letter;
-  then rebuild with any Affinity app closed.
 - `findmnt /mnt/data` should show it mounted read-write. If it is read-only
   or missing, Windows was hibernated or not shut down cleanly: boot Windows,
   shut down properly, and try again.

@@ -76,16 +76,6 @@ you there; `SHIFT` opens its Craft pair instead. One launch per press, and
 | `f`         | FigCraft (29)            |                          |
 | `Esc`       | Cancel                   |                          |
 
-## Affinity Suite
-
-Affinity has no workspace: it opens on the first free one from 51 up.
-
-| Keybind              | Action                  |
-|----------------------|-------------------------|
-| `SUPER + D`          | Affinity Designer       |
-| `SUPER + P`          | Affinity Photo          |
-| `SUPER + B`          | Affinity Publisher      |
-
 ## Window Management
 
 | Keybind              | Action                  |
@@ -191,7 +181,7 @@ L = left 4K, C = centre 1440p, R = right portrait.
 | `51+`     | none                 | C   | Unassigned windows, one per workspace  |
 
 Files opened from Yazi go to that app's workspace (a video to 16,
-and so on). An app with no workspace of its own (Affinity included) opens on the first free
+and so on). An app with no workspace of its own opens on the first free
 workspace from 51 up, on the centre monitor, and takes focus; floating
 dialogs open beside the window that asked. Workspaces 51+ have no keybind:
 reach them with `SUPER + Scroll`. To put one on the left monitor (or bring it

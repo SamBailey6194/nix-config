@@ -1,7 +1,7 @@
 -- Device-specific Hyprland configuration for devtower
 -- User: sam-desktop
 -- Hardware: AMD CPU + GPU, 64GB RAM, Go XLR
--- Software: DaVinci Resolve Studio, Affinity Apps, Go XLR Utility
+-- Software: DaVinci Resolve Studio, Go XLR Utility
 --
 -- Migrated from devtower.conf (hyprlang) to the Hyprland 0.56 Lua config provider.
 -- This file is required LAST, after 00-vars .. 80-autostart, so every call here
@@ -14,8 +14,7 @@
 -- like every device: Resolve 20, comms 11, dev layouts 31-40 and so on.
 -- The old per-device workspace rules (Resolve 5, Affinity 4, OBS 6, Slack
 -- and Element 9) were removed
--- because they overrode it; Affinity has no workspace any more and opens on
--- the first free one from 51 up.
+-- because they overrode it; Affinity itself is no longer installed.
 -- OBS and Element have no workspace of their own either.
 --
 -- Still to do once the machine exists: monitor placement for the three
@@ -117,7 +116,7 @@ hl.animation({ leaf = "fade",        enabled = true, speed = 5, bezier = "defaul
 hl.animation({ leaf = "workspaces",  enabled = true, speed = 4, bezier = "default" })
 
 -- Desktop-specific window rules for triple-monitor setup
--- Monitor 1 (Left 4K): Creative work - DaVinci Resolve, Affinity
+-- Monitor 1 (Left 4K): Creative work - DaVinci Resolve
 -- Monitor 2 (Center 1440p PRIMARY): Main workspace - Code, browsing
 -- Monitor 3 (Right 1080p VERTICAL): Communication, monitoring, documentation
 

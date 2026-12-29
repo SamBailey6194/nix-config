@@ -6,7 +6,7 @@
 # MaterialCraft and TextureCraft.
 # Native Rust/wgpu apps shipped as AppImages, wrapped in pkgs/craft-apps.
 #
-# Imported next to the Affinity apps, i.e. by every creative and full stage:
+# Imported by every creative and full stage:
 #   hosts/{laptop-intel,framework,devtower}/configuration-{creative,full}.nix
 # devtower-intel builds on the devtower stage files (flake.nix mkDevtowerIntel),
 # so devtower-intel-creative and devtower-intel get them from there.

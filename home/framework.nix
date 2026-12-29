@@ -4,7 +4,7 @@
   # Stage 6: Full configuration for framework
   # User: sam-framework
   # Hardware: AMD Ryzen + Radeon, 64GB RAM
-  # Software: DaVinci Resolve Studio, Affinity Apps
+  # Software: DaVinci Resolve Studio
 
   imports = [
     ./stages/full.nix

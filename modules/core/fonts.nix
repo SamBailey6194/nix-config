@@ -61,7 +61,7 @@ in
       ubuntu-classic       # Ubuntu fonts (includes Ubuntu Mono)
 
       # Design / document sans-serifs — all weights (100-900) plus italics, as
-      # static per-weight files so fontspec (XeLaTeX) and Affinity can address
+      # static per-weight files so fontspec (XeLaTeX) and design apps can address
       # each weight by name, not just the variable default instance.
       inter                # variable faces, family "Inter Variable"
       inter-static         # static faces, families "Inter" + "Inter Display"

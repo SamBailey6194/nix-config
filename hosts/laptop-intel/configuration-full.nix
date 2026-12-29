@@ -37,7 +37,7 @@
     ../../modules/software/browsers.nix
     ../../modules/software/development.nix
     # Thin client: office, creative and heavy media apps run on devtower-intel
-    # (office off, no craft-apps.nix or Affinity, media.nix without extras).
+    # (office off, no craft-apps.nix, media.nix without extras).
     ../../modules/software/communication.nix
     ../../modules/software/media.nix
     ./meeting-notes.nix # D&D session recording, transcripts and notes (room mode)

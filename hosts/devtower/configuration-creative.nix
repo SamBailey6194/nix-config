@@ -4,7 +4,6 @@
   # STAGE 5: CREATIVE SOFTWARE (devtower)
   # Adds: DaVinci Resolve Studio + Blender + Go XLR audio
   # AMD Radeon GPU supports DaVinci Resolve Studio via Rusticl
-  # Affinity Apps via affinity-nix (Wine-based)
 
   imports = [
     # Previous stages
@@ -58,10 +57,6 @@
     tree
     btop
     fastfetch
-    # Affinity Apps (via overlay — see nix-settings.nix)
-    affinity-designer
-    affinity-photo
-    affinity-publisher
   ];
 
   # Enable zsh

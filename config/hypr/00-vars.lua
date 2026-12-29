@@ -63,8 +63,6 @@ M.mailWorkspace = 4
 --   44-50  spare (keyed, never used by overflow)
 --   51+    unassigned windows, the first free one  (70-windowrules.lua)
 --
--- Affinity (Wine) stays installed but has no workspace: it opens on 51+.
---
 -- Keys (60-keybinds.lua): SUPER + 1-9,0 -> 1-10, + SHIFT -> 11-20,
 -- + CTRL -> 21-30, + ALT -> 31-40, + CTRL + SHIFT -> 41-50. Moving a window:
 -- SUPER + period, then the same chord without SUPER.

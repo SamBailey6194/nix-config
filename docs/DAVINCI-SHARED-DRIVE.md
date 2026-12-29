@@ -8,11 +8,10 @@
 > is filled in to `disks.nix`, `/mnt/davinci` is no longer mounted,
 > `~/DavinciProj` goes to `/mnt/data`, `g D` to `~/Data` (the same drive bound
 > into the home folder) and Yazi's `g a` to `~/Data/business/design`. The
-> Windows rules, the Affinity drive-letter mapping and the Resolve advice below
-> still apply after the move (use `/mnt/data` wherever this page says
-> `/mnt/davinci`); the volume gains per-area folders
-> ([layout](SHARED-DATA-DRIVES.md#suggested-layout)), and Affinity and Resolve
-> work moves into them as described below.
+> Windows rules and the Resolve advice below still apply after the move (use
+> `/mnt/data` wherever this page says `/mnt/davinci`); the volume gains
+> per-area folders ([layout](SHARED-DATA-DRIVES.md#suggested-layout)), and
+> Resolve work moves into them as described below.
 
 Keep the existing NTFS filesystem on the WD 4TB drive, serial
 `WD-WCC7K0FU5LY2`, label `DavinciProj`, UUID `34201009200FD0B2`.
@@ -31,14 +30,13 @@ Windows keeps its existing drive letter.
     instead of clearing its journal and writing to it.
   - `nofail` means a missing drive never blocks boot.
 - **Home folder:** `~/DavinciProj` links to the drive root. In Yazi, `g D` goes
-  to the drive and `g a` to an `Affinity` folder on it (not created; on the
-  data volume `g a` goes to `business/design`).
+  to the drive (on the data volume `g a` goes to `business/design`).
 - **Ubuntu:** the drive has no entry in Ubuntu's fstab and is not mounted there
   today, so there is nothing to undo on that side.
 
 ## Before switching operating systems
 
-Close Resolve, Affinity and anything else using the drive, then fully shut down
+Close Resolve and anything else using the drive, then fully shut down
 Windows. Disable Windows Fast Startup in its power settings. Alternatively,
 `powercfg /h off` in an administrator terminal disables both hibernation and
 Fast Startup; use it only if you also want hibernation off.
@@ -81,8 +79,8 @@ for these apps:
 <volume root>/
 ├── Databases/ Media/ Projects/ Renders/   existing, until moved in Resolve
 └── <area>/          business/ or personal/
-    ├── assets/      logos, fonts, icons, reusable graphics; exported Affinity assets
-    ├── design/      Affinity (.afphoto, .afdesign, .afpub) and Craft image files
+    ├── assets/      logos, fonts, icons, reusable graphics
+    ├── design/      Craft image files
     ├── film/
     │   ├── resolve-library/   this area's Resolve project library
     │   ├── projects/          FilmCraft and EffectCraft project files
@@ -91,55 +89,6 @@ for these apps:
     ├── photos/      finished images
     └── videos/      finished videos
 ```
-
-There is no `Affinity/` folder on the drive today; Affinity files start in
-`<area>/design/`.
-
-## Affinity files
-
-Affinity's documents (`.afphoto`, `.afdesign`, `.afpub`) are the same format on
-Windows and Linux, so a folder on this drive works for both.
-
-**Versions must match.**
-
-- NixOS installs Affinity **v2** (2.6.5: Designer, Photo and Publisher, through
-  affinity-nix, from the creative stage up). Keep Windows on v2 2.6.x.
-- If Windows runs Affinity v3 (Affinity by Canva), the v2 apps cannot open what
-  it saves. In that case switch NixOS to affinity-nix's `affinity-v3` package,
-  and extend the drive-letter mapping below to the `affinity-v3` prefix.
-
-**Give Affinity the same drive letter as Windows.** Affinity stores absolute
-paths for linked (not embedded) images and fonts. Under Wine, `/mnt/davinci` is
-normally `Z:\mnt\davinci\...`, which Windows cannot resolve.
-
-1. In Windows Disk Management, note DavinciProj's letter, for example `E:`.
-   Pin it there so it doesn't change.
-2. Set it, lower case, in `home/devtower-intel.nix`:
-
-   ```nix
-   davinciDriveLetter = "e";
-   ```
-
-3. Rebuild with no Affinity app open. Wine then treats `/mnt/davinci` as `E:`
-   in Designer, Photo and Publisher, so a linked image saved on one OS resolves
-   on the other.
-
-The letter maps the volume root, so on the data volume a file in
-`business/design/` is `E:\business\design\...` on both systems.
-
-**Open and save through the drive's real path.** On the data volume use
-`~/Data/<area>/design` (Yazi `g a` for business), `/mnt/data/<area>/design`
-or `~/DavinciProj/<area>/design`; `~/Data` is a bind mount of the root, not
-a link. Never use a symlink to a subfolder, such as a `~/Affinity` link: Wine
-works out the drive letter from the path as written, and a subfolder link
-records `Z:\home\...` instead. After the first save, Affinity's Resource
-Manager should show `E:\business\design\...`; if it shows `Z:\...`, open the
-file through `/mnt/data` instead.
-
-**Settings and assets stay per system.** On NixOS they live in
-`~/.local/share/affinity`. Move brushes, assets, macros and palettes between the
-two by exporting and importing them through `<area>/assets/`. Embed resources
-in a document when you don't need live links.
 
 ## Resolve projects and media
 

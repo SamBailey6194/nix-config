@@ -66,6 +66,9 @@
 - **Pinned packages**: copier 9.19.1 -> 9.19.3 (GHSA-9chr-p9rw-f6j4, GHSA-gphj-7pjm-g589, GHSA-6v92-69x2-366q), maturin 1.16.0 -> 1.17.3, replit-desktop 1.1.37 -> 1.1.39, pymobiledevice3 11.80.0 -> 11.84.0. The rust-bindgen and cargo-cyclonedx overrides are gone: nixpkgs now has the same version (and, for cargo-cyclonedx, the fixed source hash)
 - **`pkgs/uv-manylinux.nix`**: `patchright` constraint 1.61.2 -> 1.63.0. Scrapling 0.4.15's `fetchers` extra needs `patchright>=1.62.1`, so 1.61.2 made `scrapling[ai]` unresolvable; 1.63.0 asks for exactly the 1.63.0 bundle's revisions (chromium 1243, firefox 1543, webkit 2359, ffmpeg 1011)
 
+### Removed
+- **Affinity apps** (Designer, Photo, Publisher): the `affinity-nix` flake input and overlay, the packages on every creative and full stage, devtower-intel's Wine drive-letter link (`davinciDriveLetter`), the `SUPER + D/P/B` keybinds and the DavinciProj `g a` key in Yazi. Unused, and the 28/12 affinity-nix revision no longer built (its winetricks cache fetches a `NetFx64.exe` Microsoft has taken down)
+
 ### Fixed
 - **Shared MCP launcher**: every key in `/run/agenix/claude-secrets` is now removed unless the server needs it; `TYPESAFE_API_KEY` (and any unlisted key) previously reached every shared server
 

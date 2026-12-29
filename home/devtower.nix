@@ -4,7 +4,7 @@
   # Stage 6: Full configuration for devtower
   # User: sam-desktop
   # Hardware: AMD CPU + GPU, 64GB RAM, Go XLR
-  # Software: DaVinci Resolve Studio, Affinity Apps, Go XLR Utility
+  # Software: DaVinci Resolve Studio, Go XLR Utility
 
   imports = [
     ./stages/full.nix

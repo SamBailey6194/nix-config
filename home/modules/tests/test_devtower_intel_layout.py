@@ -230,8 +230,8 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
         self.assertEqual([n for n, ws in by_name.items() if ws == "43"], ["workspace-creative-orca-slicer"])
         self.assertFalse([n for n, ws in by_name.items() if ws.isdigit() and 44 <= int(ws) <= 50])
         self.assertNotIn("workspace-craft-art", by_name, "ArtCraft has no Linux build")
-        # Affinity stays installed but has no workspace; Thunar and Claws Mail
-        # are gone; the removed nix-config terminal rule stays removed.
+        # Affinity (removed), Thunar and Claws Mail have no rules; the removed
+        # nix-config terminal rule stays removed.
         for name in ("workspace-affinity-designer", "workspace-affinity-photo",
                      "workspace-affinity-publisher", "workspace-files-thunar",
                      "workspace-mail-claws", "workspace-nixcfg-term"):

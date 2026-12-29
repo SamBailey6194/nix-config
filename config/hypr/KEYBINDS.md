@@ -5,7 +5,7 @@ fifty keyed workspaces and the same keys. devtower-intel has its own sheet,
 `KEYBINDS-devtower-intel.md` (adding which monitor each workspace is on),
 which home/devtower-intel.nix deploys in place of this one.
 
-laptop-intel is a thin client: office, Craft, Affinity and the heavier media
+laptop-intel is a thin client: office, Craft and the heavier media
 apps run on devtower-intel, so their keys below simply do nothing here.
 
 ## Applications
@@ -85,17 +85,6 @@ laptop-intel that is most of them).
 | `x`         | CADCraft (28)            | OpenSCAD (28); `CTRL + x`: OrcaSlicer (43) |
 | `f`         | FigCraft (29)            |                          |
 | `Esc`       | Cancel                   |                          |
-
-## Affinity Suite
-
-Affinity has no workspace: it opens on the first free one from 51 up. It is
-not installed on laptop-intel's full config, so these keys do nothing there.
-
-| Keybind              | Action                  |
-|----------------------|-------------------------|
-| `SUPER + D`          | Affinity Designer       |
-| `SUPER + P`          | Affinity Photo          |
-| `SUPER + B`          | Affinity Publisher      |
 
 ## Window Management
 
@@ -202,8 +191,7 @@ appears.
 | `51+`     | none                 | Unassigned windows, one per workspace  |
 
 Files opened from Yazi go to that app's workspace (a browser link to 12, a
-video to 16, and so on). An app with no workspace of its own (Affinity
-included) opens on the first free workspace from 51 up and takes focus;
+video to 16, and so on). An app with no workspace of its own opens on the first free workspace from 51 up and takes focus;
 floating dialogs open beside the window that asked. Workspaces 51+ have no
 keybind: reach them with `SUPER + Scroll`. An app's "Open / Save file"
 dialog is Yazi too: it floats over the app, on the current workspace.
