@@ -34,6 +34,13 @@ let
       hash = "sha256-zFwVEw0kA8GLc0MEM55RJC0wGKBcT30PGYrW4M0hhh0=";
     };
 
+    # 2023.0.1 caps the backend at flit_core <4; nixpkgs has 4.x, which
+    # still builds its plain [project] metadata, so lift the cap.
+    postPatch = ''
+      substituteInPlace pyproject.toml \
+        --replace-fail '"flit_core >=3.2,<4"' '"flit_core >=3.2"'
+    '';
+
     build-system = [ python3Packages.flit-core ];
     dependencies = with python3Packages; [ attrs cattrs ];
 
