@@ -10,6 +10,7 @@
 {
   cargo-nextest,
   maturin,
+  aws-lc,
   fetchFromGitHub,
   rustPlatform,
 }:
@@ -52,8 +53,10 @@ in
   };
 
   # Only the CLI on PATH. rustPlatform.maturinBuildHook (nixpkgs Python
-  # packaging) keeps nixpkgs' own maturin.
-  maturin = bump maturin rec {
+  # packaging) keeps nixpkgs' own maturin. 1.17 pulls in aws-lc-sys, and
+  # nixpkgs' cargo hook sets AWS_LC_SYS_USE_SYSTEM=1, so it needs aws-lc;
+  # nixpkgs' 1.16 recipe has no such input.
+  maturin = (bump maturin rec {
     version = "1.17.3";
     src = fetchFromGitHub {
       owner = "PyO3";
@@ -62,5 +65,5 @@ in
       hash = "sha256-XIRkztLJB3UC3OpnmvLQRghye6g1Z5VinTDKLL6vT4Y=";
     };
     cargoHash = "sha256-PrOfYWJrePIPGUZjp+ZeXEM2YdjP//VcIgVQSVWsK+A=";
-  };
+  }).overrideAttrs (old: { buildInputs = (old.buildInputs or [ ]) ++ [ aws-lc ]; });
 }
