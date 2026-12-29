@@ -30,6 +30,7 @@ Each plan follows this format:
 | Plan | Status | Priority | Estimated Time |
 |------|--------|----------|----------------|
 | [Terminal Management System](PLAN-TERMINAL-MANAGEMENT-SYSTEM.md) | Draft | High | 4-6 weeks |
+| [Home network on MikroTik RouterOS](PLAN-HOME-NETWORK-ROUTEROS.md) | Exploration | Medium | TBD (after hardware) |
 
 ---
 
