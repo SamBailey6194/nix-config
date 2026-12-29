@@ -4,6 +4,11 @@
   # AMD desktop-specific hardware configuration
   # For: devtower (AMD Ryzen + Radeon, no battery)
 
+  # Q6 Max keyboard + M6 mouse on their 2.4 GHz receivers, usable from the
+  # boot menu and LUKS prompt onwards
+  imports = [ ./keychron.nix ];
+  hardware.keychron.enable = true;
+
   # AMD CPU Microcode
   hardware.cpu.amd.updateMicrocode = true;
 

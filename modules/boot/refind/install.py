@@ -193,7 +193,12 @@ class Installer:
         ] + ([f"resolution {cfg('resolution')}"] if cfg("resolution") else []) + [
             # external: bootable USB drives while plugged in (bootloader.refind.usb)
             "scanfor manual,external" if cfg("usbBoot") else "scanfor manual",
-        ] + (["dont_scan_volumes VTOYEFI"] if cfg("ventoy") else []) + [
+        ] + (["dont_scan_volumes VTOYEFI"] if cfg("ventoy") else []) + ([
+            # bootloader.refind.mouse: only works where the firmware exposes the pointer
+            "enable_mouse",
+            f"mouse_size {cfg('mouse')['size']}",
+            f"mouse_speed {cfg('mouse')['speed']}",
+        ] if cfg("mouse") else []) + [
             "showtools " + ", ".join(cfg("tools")),
             "hideui editor, badges",
             "icons_dir theme/icons",

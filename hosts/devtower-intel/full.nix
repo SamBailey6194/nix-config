@@ -64,6 +64,14 @@ in
     # booting a live USB (docs/BACKUP-AND-DATA-ENCRYPTION.md). Revisit when
     # Secure Boot is turned on.
     shell = true;
+
+    # Click entries with the M6 (on its receiver) where the board firmware
+    # exposes USB mice; the keyboard works regardless. Larger pointer for
+    # the 4K monitor.
+    mouse = {
+      enable = true;
+      size = 32;
+    };
   };
 
   # Full stage only: configuration-full.nix hard-codes REPLACE-* placeholders

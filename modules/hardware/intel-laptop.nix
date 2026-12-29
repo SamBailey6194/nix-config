@@ -4,6 +4,13 @@
   # Intel laptop-specific hardware configuration
   # For: laptop-intel (i5-10210U, Intel UHD Graphics)
 
+  # K8 Max keyboard + M3 mouse: cable, 2.4 GHz receiver or Bluetooth
+  imports = [ ./keychron.nix ];
+  hardware.keychron = {
+    enable = true;
+    bluetooth = true;
+  };
+
   # Intel CPU Microcode
   hardware.cpu.intel.updateMicrocode = true;
 

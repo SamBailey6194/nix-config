@@ -4,6 +4,13 @@
   # AMD laptop-specific hardware configuration
   # For: framework (AMD Ryzen + Radeon)
 
+  # K8 Max keyboard + M3 mouse: cable, 2.4 GHz receiver or Bluetooth
+  imports = [ ./keychron.nix ];
+  hardware.keychron = {
+    enable = true;
+    bluetooth = true;
+  };
+
   # AMD CPU Microcode
   hardware.cpu.amd.updateMicrocode = true;
 

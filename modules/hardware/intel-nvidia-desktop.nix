@@ -4,6 +4,11 @@
   # Intel desktop CPU + NVIDIA desktop GPU (devtower-intel: i9-9900K + RTX 2080 Ti)
   # Counterpart of amd-desktop.nix
 
+  # Q6 Max keyboard + M6 mouse on their 2.4 GHz receivers, usable from the
+  # boot menu and LUKS prompt onwards
+  imports = [ ./keychron.nix ];
+  hardware.keychron.enable = true;
+
   # CPU - Intel
   hardware.cpu.intel.updateMicrocode = true;
 

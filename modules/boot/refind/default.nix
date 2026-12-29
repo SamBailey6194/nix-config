@@ -32,6 +32,7 @@ let
     registerNvram = !cfg.chainload && efi.canTouchEfiVariables;
     inherit (config.boot.loader) timeout;
     inherit (cfg) maxGenerations windows tools logLevel resolution;
+    mouse = if cfg.mouse.enable then { inherit (cfg.mouse) size speed; } else null;
     flakeRev = cfg.flakeRev.text;
     flakeRevDirty = cfg.flakeRev.dirty;
     shellPath = if cfg.shell then "${pkgs.edk2-uefi-shell}/shell.efi" else null;
@@ -99,6 +100,30 @@ in
         Null keeps the mode the firmware set, which every monitor that showed
         the firmware screen can display.
       '';
+    };
+
+    mouse = {
+      enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          rEFInd's enable_mouse: click an entry to boot it. Needs the
+          firmware to expose USB mice (EFI simple pointer protocol), which not
+          every board does; without it the pointer never appears and the
+          keyboard works as before. Wireless mice need their USB receiver,
+          not Bluetooth (modules/hardware/keychron.nix).
+        '';
+      };
+      size = lib.mkOption {
+        type = lib.types.ints.positive;
+        default = 16;
+        description = "Pointer size in pixels per side (rEFInd's mouse_size); raise it on 4K screens.";
+      };
+      speed = lib.mkOption {
+        type = lib.types.ints.between 1 32;
+        default = 4;
+        description = "Pointer tracking speed (rEFInd's mouse_speed).";
+      };
     };
 
     windows = lib.mkOption {
