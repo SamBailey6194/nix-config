@@ -79,6 +79,14 @@ Both Zed and Neovim use the **exact same binaries** from the Nix store.
 - **Which-key** for keybinding hints
 - **Trouble** for better diagnostics
 
+### Databases
+- **vim-dadbod-ui** drawer (`<leader>du`) docked on the left like the file tree, listing connections, tables and saved queries
+- **vim-dadbod** runs queries through the `psql`, `mariadb` and `sqlite3` clients; results open in a `dbout` split
+- **vim-dadbod-completion** offers table and column names through nvim-cmp in SQL buffers
+- Saving a SQL buffer (`:w`) runs it against its connection (dbui's default, kept on purpose), so mind half-written `UPDATE`/`DELETE` statements
+- Saved queries live in `~/.local/share/nvim/db_ui/<connection>/`, per machine
+- Prefer `export DB_UI_<NAME>=<url>` in a git-ignored `.envrc.local`, loaded by `source_env_if_exists .envrc.local` in the project's `.envrc` (direnv reads neither `.envrc.local` nor `.env` on its own): connections added with `<leader>da` are written to `connections.json` in plain text. For DDEV see `docs/DDEV-HTTPS.md`
+
 ### Syntax Highlighting
 - **Treesitter** for all languages (all grammars included)
 - **Better syntax** than traditional Vim regex
@@ -188,6 +196,17 @@ floating or docked terminal.
 | `<leader>co` | The same for Codex; it keeps running while you are elsewhere |
 | `<leader>cp` | The same for OpenCode |
 | `<leader>cg` | The same for Antigravity (`agy`) |
+
+### Database
+| Key | Action |
+|-----|--------|
+| `<leader>du` | Toggle the database drawer |
+| `<leader>df` | Attach the current buffer to a connection |
+| `<leader>da` | Add a connection (stored in plain text) |
+| `<leader>dl` | Info about the last query |
+| `<leader>S` | In a SQL buffer: run the query or selection |
+| `<leader>W` | In a SQL buffer: save the query |
+| `<leader>E` | In a SQL buffer: edit bind parameters |
 
 ### Misc
 | Key | Action |

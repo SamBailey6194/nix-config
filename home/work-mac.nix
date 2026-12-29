@@ -54,6 +54,14 @@
     prettier
     shellcheck
     shfmt
+
+    # Databases: the clients vim-dadbod shells out to (home/modules/neovim.nix)
+    # and lazysql for Zed's ctrl-alt-d task (home/modules/editor.nix). No
+    # DBeaver here; the Linux hosts get it from modules/software/development.nix.
+    postgresql      # psql
+    mariadb.client  # mariadb/mysql client only, no server
+    sqlite
+    lazysql
   ];
 
   # On macOS kitty otherwise keeps running after its last window closes, and

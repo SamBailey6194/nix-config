@@ -216,6 +216,15 @@ in
     (mycli.overridePythonAttrs (old: {
       pythonRelaxDeps = (old.pythonRelaxDeps or [ ]) ++ [ "pycryptodomex" ];
     }))
+    # SQL viewers. DBeaver: browse and edit data in grids, ER diagrams,
+    # exports. lazysql: quick vim-key checks from a terminal (Zed task on
+    # ctrl-alt-d, home/modules/editor.nix). Neovim's side is vim-dadbod-ui
+    # (home/modules/neovim.nix), which shells out to the clients above.
+    # DBeaver's saved passwords are only obfuscated: save them for local
+    # DDEV databases only.
+    dbeaver-bin       # DBeaver Community (Apache-2.0); nixpkgs has no `dbeaver`
+    lazysql           # TUI; connections in ~/.config/lazysql/config.toml or a
+                      #   per-project .lazysql.toml (not Nix-managed: it rewrites them)
 
     # API testing
     postman

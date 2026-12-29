@@ -69,6 +69,25 @@ Node.js ignores the system bundle by default. For host-side Node scripts that
 call a DDEV site, use `NODE_EXTRA_CA_CERTS=$(mkcert -CAROOT)/rootCA.pem` or
 `node --use-system-ca`.
 
+## Connecting to a project's database
+
+The SQL tools (DBeaver, lazysql, and vim-dadbod-ui in Neovim) connect to a
+DDEV database on the host. `ddev describe` shows its host port, which changes
+on every `ddev start` unless the project sets `host_db_port` in
+`.ddev/config.yaml`. The default credentials are `db`/`db`, database `db`:
+
+- MariaDB/MySQL: `mysql://db:db@127.0.0.1:PORT/db`
+- PostgreSQL: `postgres://db:db@127.0.0.1:PORT/db`
+
+Use the URL in DBeaver (saving the password is fine for these throwaway
+local credentials, not for anything else: DBeaver only obfuscates them), as
+`export DB_UI_DDEV=<url>` in the project's git-ignored `.envrc.local` for
+Neovim (direnv only reads it if the project's `.envrc` has
+`source_env_if_exists .envrc.local`), and
+in a per-project `.lazysql.toml` for lazysql (Zed: `ctrl-alt-d`). lazysql
+rewrites that file when you edit connections in its UI, so it is not managed
+by Nix.
+
 ## Replacing the CA
 
 If `mkcert -CAROOT` is deleted or the CA expires (mkcert issues it for ten

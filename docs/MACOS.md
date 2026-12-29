@@ -9,7 +9,7 @@ account on it is Premier.
 |------|-------|------|
 | System, apps | `hosts/work-mac/default.nix` | Microsoft 365, Teams, Replit, Xcode, WireGuard, browsers, fonts, SSH, Touch ID for sudo, macOS settings |
 | Tiling | `hosts/work-mac/aerospace.nix` | AeroSpace keys, gaps and which app opens on which workspace |
-| User | `home/work-mac.nix` | zsh, kitty, tmux, Git (Premier account), Zed, Neovim, direnv, Node, Python, Rust |
+| User | `home/work-mac.nix` | zsh, kitty, tmux, Git (Premier account), Zed, Neovim, direnv, Node, Python, Rust, database clients (psql, mariadb, sqlite3) and lazysql |
 
 The shell, kitty, tmux, Git, Zed and Neovim modules are the ones the NixOS
 machines use, so a change there reaches the Mac too.

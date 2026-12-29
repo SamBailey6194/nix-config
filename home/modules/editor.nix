@@ -921,6 +921,24 @@ in
     };
   };
 
+  # Zed tasks. lazysql opens in a terminal tab at the project root, where it
+  # picks up a per-project .lazysql.toml; ctrl-alt-d below spawns it. Its
+  # connections are not managed here because lazysql rewrites its config.
+  home.file.".config/zed/tasks.json" = {
+    force = true;
+    text = builtins.toJSON [
+      {
+        label = "lazysql";
+        command = "lazysql";
+        cwd = "$ZED_WORKTREE_ROOT";
+        use_new_terminal = true;
+        allow_concurrent_runs = true;
+        reveal = "always";
+        hide = "on_success";
+      }
+    ];
+  };
+
   # Zed keymap configuration
   home.file.".config/zed/keymap.json" = {
     force = true;  # Replace existing file/symlink
@@ -944,6 +962,7 @@ in
           "ctrl-shift-tab" = "pane::ActivatePreviousItem";
           "ctrl-k ctrl-s" = "zed::OpenKeymap";
           "ctrl-," = "zed::OpenSettings";
+          "ctrl-alt-d" = [ "task::Spawn" { task_name = "lazysql"; } ];
         };
       }
       {

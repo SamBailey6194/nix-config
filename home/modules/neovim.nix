@@ -130,6 +130,16 @@ let
     { group = "Tests"; lhs = "<leader>To"; rhs = "<cmd>lua require('neotest').output.open({ enter = true })<CR>"; desc = "Test output"; }
     { group = "Tests"; lhs = "<leader>Tw"; rhs = "<cmd>lua require('neotest').watch.toggle(vim.fn.expand('%'))<CR>"; desc = "Watch file's tests"; }
 
+    # Database. <leader>S / <leader>W / <leader>E are dbui's own maps, set
+    # only in SQL buffers attached to a connection.
+    { group = "Database"; lhs = "<leader>du"; rhs = "<cmd>DBUIToggle<CR>";        desc = "Toggle database drawer"; }
+    { group = "Database"; lhs = "<leader>df"; rhs = "<cmd>DBUIFindBuffer<CR>";    desc = "Attach buffer to a DB"; }
+    { group = "Database"; lhs = "<leader>da"; rhs = "<cmd>DBUIAddConnection<CR>"; desc = "Add DB connection"; }
+    { group = "Database"; lhs = "<leader>dl"; rhs = "<cmd>DBUILastQueryInfo<CR>"; desc = "Last query info"; }
+    { group = "Database"; lhs = "<leader>S";  desc = "In SQL buffer: run query"; docOnly = true; }
+    { group = "Database"; lhs = "<leader>W";  desc = "In SQL buffer: save query"; docOnly = true; }
+    { group = "Database"; lhs = "<leader>E";  desc = "In SQL buffer: edit binds"; docOnly = true; }
+
     { group = "Buffers"; lhs = "<Tab>";      rhs = "<cmd>BufCycle<CR>";  desc = "Next buffer (in tree: select node)"; }
     { group = "Buffers"; lhs = "<S-Tab>";    rhs = "<cmd>BufCycle!<CR>"; desc = "Previous buffer"; }
     { group = "Buffers"; lhs = "<leader>t";  rhs = "<cmd>TermToggle<CR>"; desc = "Toggle terminal (2<leader>t: 2nd)"; }
@@ -299,6 +309,14 @@ in
       neotest-jest
       neotest-pest             # Pest before PHPUnit: Pest projects ship both
       neotest-phpunit
+
+      # Databases: vim-dadbod runs queries through the psql / mariadb /
+      # sqlite3 clients (modules/software/development.nix); dadbod-ui adds a
+      # connection drawer and saved queries; -completion feeds tables and
+      # columns to nvim-cmp in SQL buffers. See DATABASES below.
+      vim-dadbod
+      vim-dadbod-ui
+      vim-dadbod-completion
 
       # Language-specific
       rust-vim                 # Rust support
@@ -928,7 +946,9 @@ in
       -- is what lets neo-tree, the terminal helper and the quit logic tell it
       -- apart from a file (see KEYBIND PANE below).
       ws.KEYS_FT = 'keybinds'
-      ws.panel_filetypes = { ['neo-tree'] = true, aerial = true, [ws.KEYS_FT] = true }
+      -- 'dbui' is vim-dadbod-ui's connection drawer (DATABASES below); it
+      -- sets its own width (g:db_ui_winwidth), so FIT leaves it as it is.
+      ws.panel_filetypes = { ['neo-tree'] = true, aerial = true, dbui = true, [ws.KEYS_FT] = true }
 
       -- Panel widths, by neo-tree source, used by neo-tree's setup below and
       -- to put them back after the editing window has had to be reopened.
@@ -1070,7 +1090,8 @@ in
       end
 
       -- A panel with no width of ours: aerial, which fits its window to
-      -- the symbols it lists (see layout_key below for what that means).
+      -- the symbols it lists (see layout_key below for what that means),
+      -- and dbui's drawer, which opens at g:db_ui_winwidth with winfixwidth.
       local function sizes_itself(win)
         local buf = vim.api.nvim_win_get_buf(win)
         return vim.bo[buf].filetype ~= ws.KEYS_FT and not ws.widths[vim.b[buf].neo_tree_source or ""]
@@ -2183,15 +2204,17 @@ in
       --
       -- A panel closed from another window, and not by its own key or FIT,
       -- is marked as dropped for FIT (t:ws_dropped, see there): that is
-      -- :only or <C-w>o. The outline is left out, as its key closes it
-      -- from the editing window too, without a word.
+      -- :only or <C-w>o. The outline and the database drawer are left out,
+      -- as their keys close them from the editing window too, without a word
+      -- (dbui's toggle wipes the drawer's buffer from wherever you are).
       vim.api.nvim_create_autocmd({ 'VimResized', 'TabEnter', 'WinNew', 'WinClosed', 'WinResized' }, {
         desc = 'Close or reopen side panels to keep the editing window usable',
         callback = function(ev)
           local win = ev.event == 'WinClosed' and tonumber(ev.match)
           if win and vim.api.nvim_win_is_valid(win) and not is_float(win)
             and not ws.fitting and win ~= ws.closing_own and win ~= vim.api.nvim_get_current_win()
-            and ws.is_panel(win) and vim.bo[vim.api.nvim_win_get_buf(win)].filetype ~= 'aerial' then
+            and ws.is_panel(win)
+            and not ({ aerial = true, dbui = true })[vim.bo[vim.api.nvim_win_get_buf(win)].filetype] then
             vim.t[vim.api.nvim_win_get_tabpage(win)].ws_dropped = true
           end
           vim.schedule(function()
@@ -2461,7 +2484,7 @@ in
         -- is the keybind pane (its 'winfixbuf' would refuse the file anyway,
         -- but with an error instead of a quiet skip).
         open_files_do_not_replace_types = {
-          'keybinds', 'Trouble', 'trouble', 'qf', 'aerial',
+          'keybinds', 'Trouble', 'trouble', 'qf', 'aerial', 'dbui', 'dbout',
           'NeogitStatus', 'NeogitPopup', 'DiffviewFiles', 'notify',
         },
 
@@ -2727,6 +2750,7 @@ in
           offsets = {
             { filetype = ws.KEYS_FT, text = 'Keybinds', separator = true },
             { filetype = 'neo-tree', separator = true },
+            { filetype = 'dbui', text = 'Databases', separator = true },
           },
           name_formatter = function(buf)
             return vim.b[buf.bufnr].term_label
@@ -2800,6 +2824,39 @@ in
 
       require('diffview').setup({
         enhanced_diff_hl = true,
+      })
+
+      -- ============================================================================
+      -- DATABASES: vim-dadbod + vim-dadbod-ui (+ completion)
+      -- ============================================================================
+
+      -- Saved queries live in <save_location>/<connection name>/, per machine.
+      -- Connections added with <leader>da go to <save_location>/connections.json
+      -- in PLAIN TEXT, so prefer DB_UI_<NAME>=<url> exported by direnv: put it
+      -- in a git-ignored .envrc.local, loaded by `source_env_if_exists
+      -- .envrc.local` in the project's .envrc, e.g. for a DDEV project
+      --   DB_UI_DDEV=mysql://db:db@127.0.0.1:<port from `ddev describe`>/db
+      vim.g.db_ui_save_location = vim.fn.stdpath('data') .. '/db_ui'
+      vim.g.db_ui_use_nerd_fonts = 1         -- kitty uses JetBrainsMono Nerd Font
+      vim.g.db_ui_win_position = 'left'      -- docks like neo-tree; a panel (ws.panel_filetypes)
+      vim.g.db_ui_winwidth = 35
+      vim.g.db_ui_show_database_icon = 1
+      vim.g.db_ui_force_echo_notifications = 1
+      -- dbui's default, kept on purpose: :w in a SQL buffer runs the whole
+      -- buffer against its connection. Mind half-written UPDATE/DELETEs.
+      vim.g.db_ui_execute_on_save = 1
+
+      -- Table and column completion in SQL buffers, first; the rest is the
+      -- global list, kept because postgres_lsp attaches to .sql files.
+      cmp.setup.filetype({ 'sql', 'mysql', 'plsql' }, {
+        sources = cmp.config.sources({
+          { name = 'vim-dadbod-completion' },
+          { name = 'nvim_lsp' },
+          { name = 'luasnip' },
+        }, {
+          { name = 'buffer' },
+          { name = 'path' },
+        }),
       })
 
       -- ============================================================================
@@ -2897,6 +2954,7 @@ in
         { '<leader>g', group = 'git' },
         { '<leader>c', group = 'code / AI' },
         { '<leader>x', group = 'diagnostics' },
+        { '<leader>d', group = 'database' },
       })
 
       -- ============================================================================
