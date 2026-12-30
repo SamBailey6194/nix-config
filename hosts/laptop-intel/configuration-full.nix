@@ -94,7 +94,7 @@
   # Enable SSH to generate host keys for agenix
   services.openssh.enable = true;
   # Hardened sshd: keys only, no root login, fail2ban (never bans this
-  # repo's WireGuard peers or the tailnet). modules/security/ssh-daemon.nix
+  # repo's WireGuard peers; the tailnet is not exempt). modules/security/ssh-daemon.nix
   security.sshDaemon.enable = true;
   # Conservative kernel/network sysctl hardening (modules/security/kernel-hardening.nix).
   # Keeps ptrace for your own children (1), loose rp_filter, and forwarding as the WireGuard modules set it.

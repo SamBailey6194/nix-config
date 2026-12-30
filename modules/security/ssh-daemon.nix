@@ -5,15 +5,15 @@
 #     devtower-intel's login keys are declared (laptop-tunnel.nix,
 #     mac-tunnel.nix), so nothing relies on a password there.
 #   - fail2ban's sshd jail (systemd journal backend; NixOS has no
-#     /var/log/auth.log), with this repo's own WireGuard peers and Tailscale
-#     never banned: a laptop agent offering several keys must not lock its
-#     owner out of the desktop it works on remotely.
+#     /var/log/auth.log), with this repo's own WireGuard peers never
+#     banned (the tailnet is not exempt): a laptop agent offering several keys
+#     must not lock its owner out of the desktop it works on remotely.
 #   - Dead-peer detection (ClientAlive*), so a laptop that drops off the
 #     tunnel does not leave a session, or usb-share's reverse forward, bound
 #     for hours. It is NOT an idle timeout: a live client answers every probe.
-#   - No RSA host key. The ed25519 key is agenix's identity on every host and
-#     the key the laptop and Mac pin; the post-quantum mldsa44-ed25519 key
-#     NixOS now generates is kept.
+#   - Only ed25519-based host keys (no RSA or ECDSA). The ed25519 key is
+#     agenix's identity on every host and the key the laptop and Mac pin; the
+#     post-quantum mldsa44-ed25519 key NixOS now generates is kept.
 #   - No agent forwarding: nothing here forwards an agent to these hosts, and
 #     a forwarded agent lets root on the far end use every key in it.
 #
@@ -48,12 +48,13 @@ let
 
   hostKeyPaths = map (k: k.path) config.services.openssh.hostKeys;
 
-  # Legacy host key types this module never generates. Only these are ever
+  # Host key types this module never generates. Only these are ever
   # deleted, and only when no hostKeys entry still points at them; ed25519
   # and mldsa44-ed25519 are not in the list at all.
   obsoleteHostKeys = lib.filter (p: !(lib.elem p hostKeyPaths)) [
     "/etc/ssh/ssh_host_dsa_key"
     "/etc/ssh/ssh_host_ecdsa_key"
+    "/etc/ssh/ssh_host_ecdsa_nistp384_key"
     "/etc/ssh/ssh_host_rsa_key"
   ];
 
@@ -208,8 +209,8 @@ in
         type = types.listOf types.str;
         default = [ ];
         description = ''
-          Extra addresses or CIDRs never banned, on top of loopback, this
-          host's wireguard-home SSH peers and (with Tailscale on) the tailnet.
+          Extra addresses or CIDRs never banned, on top of loopback and
+          this host's wireguard-home SSH peers. The tailnet is not exempt.
         '';
       };
     };
@@ -258,9 +259,10 @@ in
         ports = mkIf (cfg.port != 22) [ cfg.port ];
         openFirewall = cfg.firewallInterfaces == null;
 
-        # NixOS's defaults minus RSA (ed25519 and, where nixpkgs generates it,
-        # post-quantum mldsa44-ed25519).
-        hostKeys = lib.filter (k: k.type != "rsa") options.services.openssh.hostKeys.default;
+        # From NixOS's defaults, only ed25519 and (where nixpkgs generates it)
+        # post-quantum mldsa44-ed25519. An allow-list, so a type nixpkgs adds
+        # later (as it did ECDSA P-384) is not picked up unnoticed.
+        hostKeys = lib.filter (k: lib.elem k.type [ "ed25519" "mldsa44-ed25519" ]) options.services.openssh.hostKeys.default;
 
         settings = {
           PasswordAuthentication = cfg.passwordAuthentication;

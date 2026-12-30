@@ -75,7 +75,7 @@ from a position where a mistake cannot lock you out.
 5. **fail2ban:** `sudo fail2ban-client status sshd` shows the jail running and
    `sudo fail2ban-client get sshd ignoreip` includes `10.201.0.2/32`.
 6. **sshd host keys:** `ls /etc/ssh/ssh_host_*` shows ed25519 and
-   mldsa44_ed25519 only (the unused RSA key is removed; every client in this
+   mldsa44_ed25519 only (unused RSA and ECDSA keys are removed; every client in this
    repo pins ed25519).
 7. **Kernel and firewall:** `sysctl kernel.kptr_restrict kernel.sysrq`
    (2 and 176), `sudo iptables -t mangle -S nixos-tailnet-in` (RETURN rules,
@@ -137,8 +137,9 @@ from a position where a mistake cannot lock you out.
   session and forwards. This is **not** an idle timeout. An idle but reachable
   session, such as sshfs or usb-share, stays up.
 - Host keys: the ed25519 key (agenix's identity, and the key clients pin) and
-  the post-quantum mldsa44-ed25519 key are kept. RSA is no longer generated,
-  and unused DSA, ECDSA and RSA key files are removed on activation. Set
+  the post-quantum mldsa44-ed25519 key are kept. RSA and ECDSA are not
+  generated (even when nixpkgs adds them to its defaults), and unused DSA, ECDSA
+  and RSA key files are removed on activation. Set
   `removeObsoleteHostKeys = false` to keep them.
 - Agent forwarding, X11 forwarding, tunnels and PermitUserEnvironment are off.
 - Left at their defaults on purpose:
@@ -185,7 +186,8 @@ From the laptop: `ssh devtower`, `ls ~/devtower` (sshfs on 2222) and
 - With `audit = true`, the very first boot of a fresh install may load no
   watches, because the host keys do not exist yet when the rules load. This is
   logged and never blocks boot.
-- Removing the RSA host key affects any client outside this repo that pinned it.
+- Removing the RSA and ECDSA host keys affects any client outside this repo that
+  pinned them.
 
 ---
 
