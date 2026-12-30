@@ -20,6 +20,26 @@ let
   # name drops the attribute, so on the Mac Zed falls back to its own lookup.
   linuxOnly = name: if isLinux then name else null;
 
+  # shfmt stops reading .editorconfig as soon as it is given any formatting
+  # flag, so pass the default style only when no .editorconfig sits at or above
+  # the file. ~/.editorconfig (below) always does under $HOME, so the flags are
+  # for files elsewhere, such as /etc. Same rule as the shfmt override in
+  # home/modules/neovim.nix.
+  zedShfmt = pkgs.writeShellScript "zed-shfmt" ''
+    file=$1
+    [[ $file == /* ]] || file=$PWD/$file
+    style=(-i 2 -ci)
+    dir=$file
+    while [[ -n $dir ]]; do
+      dir=''${dir%/*}
+      if [[ -e $dir/.editorconfig ]]; then
+        style=()
+        break
+      fi
+    done
+    exec ${pkgs.shfmt}/bin/shfmt "''${style[@]}" -filename "$file"
+  '';
+
   # Kubernetes manifest globs for yaml-language-server. Keep identical to
   # k8sSchemaGlobs in home/modules/neovim.nix (see the comment there).
   k8sSchemaGlobs = [
@@ -54,6 +74,11 @@ in
 
   # Install Zed editor package
   home.packages = [ pkgs.zed-editor ];
+
+  # Global EditorConfig defaults for everything under $HOME, read by Zed,
+  # Neovim and shfmt. A project's own .editorconfig is nearer the file, so its
+  # settings win; `root = true` there drops these defaults altogether.
+  home.file.".editorconfig".source = ../../linters/.editorconfig;
 
   # Full Zed settings.json configuration
   # Using home.file with force = true to handle upgrades cleanly
@@ -520,8 +545,8 @@ in
           colorize_brackets = true;
           formatter = {
             external = {
-              command = "${pkgs.shfmt}/bin/shfmt";
-              arguments = [ "-i" "2" "-ci" ];
+              command = "${zedShfmt}";
+              arguments = [ "{buffer_path}" ];
             };
           };
         };

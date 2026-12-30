@@ -3163,8 +3163,16 @@ in
           -- pinned to the store the way editor.nix pins them.
           shfmt = {
             command = '${pkgs.shfmt}/bin/shfmt',
-            -- Zed passes '-i 2 -ci'; conform derives -i from shiftwidth (2).
-            prepend_args = { '-ci' },
+            -- Any formatting flag makes shfmt ignore .editorconfig, so add
+            -- -ci only when the project has none. conform does the same for
+            -- -i, which it derives from shiftwidth (2). Zed matches this
+            -- through zedShfmt in home/modules/editor.nix.
+            prepend_args = function(_, ctx)
+              if vim.fs.find('.editorconfig', { path = ctx.dirname, upward = true })[1] then
+                return {}
+              end
+              return { '-ci' }
+            end,
           },
           ['blade-formatter'] = {
             command = '${pkgs.blade-formatter}/bin/blade-formatter',

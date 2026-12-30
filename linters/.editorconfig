@@ -7,6 +7,8 @@ insert_final_newline = true
 trim_trailing_whitespace = true
 indent_style = space
 indent_size = 2
+# shfmt only (its -ci flag). Under [*] so scripts without an extension get it.
+case_indent = true
 
 [*.py]
 indent_size = 4
