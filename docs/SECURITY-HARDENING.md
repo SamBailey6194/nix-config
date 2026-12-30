@@ -155,6 +155,7 @@ from a position where a mistake cannot lock you out.
   the `sk-` (FIDO) and `-cert` variants of anything you list.
 - `firewallInterfaces = [ "enp5s0" ]`: open SSH only on the listed interfaces.
   Trusted interfaces (lo) and the wireguard-home tunnels still get through.
+  devtower-intel sets it to `[ ]`, so SSH is reachable only through the tunnels.
 - `banner = "..."`: text shown before login.
 - `audit = true`: runs auditd and records writes to the host keys, to each
   user's `~/.ssh` and to the system profile (a new generation is what changes
@@ -818,9 +819,9 @@ arriving on tailscale0 and addressed to this host. Allowed through:
 - established and related traffic (replies to your own Remmina and SSH
   connections out to clients)
 - ICMP (ping only if `networking.firewall.allowPing`)
-- ports the firewall opens globally (for example SSH 22)
+- ports the firewall opens globally (for example SSH 22; not on devtower-intel)
 - ports opened on tailscale0: VNC 5900 from `remote-desktop.nix`, SSH
-  (`networking.tailnetFirewall.allowSsh`, default true), and
+  (`networking.tailnetFirewall.allowSsh`, default true, off on devtower-intel), and
   `networking.tailnetFirewall.allowedTCPPorts` / `allowedUDPPorts`
 
 Everything else from tailscale0 is dropped. UDP 41641 stays open (it arrives on

@@ -79,6 +79,13 @@ in
   security.luksEncryption.devices.cryptroot.device = lib.mkForce "/dev/disk/by-uuid/${disks.luksUuid}";
   filesystem.btrfsLayouts.rootDevice = lib.mkForce "/dev/disk/by-uuid/${disks.btrfsUuid}";
 
+  # SSH (22) only through the WireGuard tunnels: laptop-tunnel.nix and
+  # mac-tunnel.nix open it on their own interfaces, and every authorised key is
+  # limited to a tunnel address anyway. Not open on the LAN or the tailnet, so
+  # if the tunnel is down, log in at the PC itself.
+  security.sshDaemon.firewallInterfaces = [ ];
+  networking.tailnetFirewall.allowSsh = false;
+
   # OpenRGB probes the SMBus (DIMM SPD EEPROMs live there) and tells us nothing
   # about the AMD board, so keep the service off on this PC. The package is
   # still installed for manual use.

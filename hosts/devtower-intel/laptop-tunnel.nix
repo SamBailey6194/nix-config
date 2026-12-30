@@ -14,9 +14,9 @@
 # else arriving on wg-laptop is dropped (modules/network/wireguard-home.nix).
 # TCP 2222 (the jail) is accepted on wg-laptop only, also not over Tailscale.
 #
-# SSH: services.openssh (full stage) already listens on port 22 on every
-# interface; its authentication settings there are not changed here (password
-# login stays on). The laptop has two keys of its own for sam-desktop, each
+# SSH: services.openssh (full stage) listens on port 22 on every interface, but
+# the firewall accepts it only from the WireGuard tunnels (full.nix), and only
+# keys can log in (modules/security/ssh-daemon.nix). The laptop has two keys of its own for sam-desktop, each
 # authorised below once its public half is pasted in:
 #   - login key (passphrase-protected): `ssh devtower` on port 22, kitty +
 #     neovim. A full login, from the tunnel address only.
@@ -70,7 +70,8 @@ let
   # Tunnel only: the laptop's `devtower` alias always goes through the tunnel
   # (at home too, see docs/LAPTOP-TUNNEL.md), so the key is never offered from
   # anywhere else, and a stolen copy plus passphrase is still useless without
-  # the laptop's WireGuard key. Password login remains the fallback.
+  # the laptop's WireGuard key. There is no password login to fall back on:
+  # if the tunnel or key fails, log in at this PC.
   loginEntry = key: ''from="${laptopIP}" ${key}'';
 
   missing =
@@ -137,7 +138,7 @@ in
           + "Paste each public key line into hosts/devtower-intel/laptop-tunnel.nix:\n"
           + lib.concatMapStrings (m: "  laptopTunnel.${m}\n") missing
           + "(generated on this PC: docs/LAPTOP-TUNNEL.md, \"SSH keys and the ~/devtower\n"
-          + "mount\"), then rebuild. Password login is unaffected.\n"
+          + "mount\"), then rebuild. Until then the laptop cannot use them: password login is off.\n"
         )
         ++ lib.optional (cfg.sshfsPublicKey != null && !jailOn) (
           # Name only the condition(s) that actually fail: in the staged

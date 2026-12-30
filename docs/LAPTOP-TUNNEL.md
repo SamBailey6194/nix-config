@@ -58,8 +58,9 @@ wg-devtower 10.201.0.2 ── WireGuard, UDP 51822 ──► wg-laptop 10.201.0.
   restarts the tunnel (`restartTriggers`). `wg-quick-wg-devtower` retries
   every 30 s if it fails to start (DNS not working yet at boot, a malformed
   file) instead of staying failed.
-- **SSH**: the desktop's sshd (full stage) already listens on port 22; its
-  authentication settings are unchanged (password login is still allowed).
+- **SSH**: the desktop's sshd (full stage) listens on port 22. Only keys
+  can log in, and the firewall accepts port 22 only from the WireGuard tunnels,
+  not from the LAN or Tailscale.
   The laptop pins the desktop's host key (the `devtower-intel` recipient in
   `secrets/secrets.nix`) in `/etc/ssh/ssh_known_hosts` for both `devtower`
   and `10.201.0.1`. Two laptop keys are authorised for `sam-desktop`, see
@@ -240,7 +241,8 @@ The laptop has two ed25519 keys of its own for `sam-desktop` on the desktop:
   second `.age` file), there is deliberately no passphrase secret: it would be
   decryptable on the same laptop as the key, so anyone who could take the key
   from the laptop could take the passphrase too. Lose the passphrase and you
-  generate a new key (below); password login still works meanwhile.
+  generate a new key (below); until then, log in at the desktop itself
+  (password login over SSH is off).
   `AddKeysToAgent yes` on the `devtower` alias caches it in a running
   ssh-agent after the first use.
 - **Tunnel only** (`from="10.201.0.2"`, the laptop's tunnel address, for both
@@ -248,7 +250,7 @@ The laptop has two ed25519 keys of its own for `sam-desktop` on the desktop:
   `wg-devtower`, at home too (with a home-LAN endpoint, step 3), so a LAN
   entry would never be used; leaving it out means a copied key, even with its
   passphrase, is also useless without the laptop's WireGuard key. Without the
-  tunnel, password login over the LAN is the fallback.
+  tunnel, there is no SSH fallback: log in at the desktop itself.
 - **sshfs key: the data drive only, in a jail.** It needs no passphrase
   because root mounts it unattended (readable only by root on the laptop),
   so it is confined on the desktop by more than the key line:
