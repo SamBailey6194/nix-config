@@ -94,6 +94,33 @@ Mouse side buttons can be changed in two places:
 
    Check button codes with `wev` or `libinput debug-events`.
 
+### Q6 Max microphone key
+
+The key between Print Screen and the backlight key sent Keychron's Cortana
+shortcut, `SUPER + C` (Zoom here). On the Windows layer it is now remapped, on
+the keyboard itself, to F20, which XKB names `XF86AudioMicMute`: the existing
+mic mute bind. This lives in the keyboard, not this repo, so set it again in
+Launcher after a factory reset.
+
+### Q6 Max keys above the numpad
+
+Circle, triangle, square and cross send F13-F16 (evdev 183-186, XKB keycodes
+191-194) from the stock keymap. They are bound in
+`config/hypr/devices/devtower-intel.lua`, so nothing is remapped on the
+keyboard; `config/hypr/KEYBINDS-devtower-intel.md` lists what each one does.
+
+## Battery in Waybar
+
+- **M6 8K:** `scripts/keychron-battery.py` asks the mouse every 5 minutes. `+`
+  and green mean cable power; grey means it did not answer (asleep or out of
+  range) and the last value is shown. Tested by cable (3434:D049) and
+  through its Ultra-Link 8K receiver (3434:D028).
+- **Q6 Max:** not possible on stock firmware 1.1.0, which has no battery query
+  over the cable and ignores requests through the receiver. Fn+B shows the level
+  on the keyboard's own lights. The ways round it are Bluetooth (devtower-intel
+  has no adapter) or custom firmware (Keychron/qmk_firmware PR #576, unmerged and
+  not reported on this board).
+
 ## Receiver firmware
 
 Do not update a receiver that works: after d.3.0, some Linux users saw the

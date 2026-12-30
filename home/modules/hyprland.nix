@@ -57,6 +57,12 @@ let
         '{text: $text, tooltip: $tooltip, class: $class}'
     '';
   };
+
+  # Keychron M6 battery (docs/KEYCHRON.md); prints empty text, which hides the
+  # module, when no supported mouse is connected.
+  keychronBattery = pkgs.writeShellScriptBin "keychron-battery" ''
+    exec ${lib.getExe pkgs.python3} -I ${../../scripts/keychron-battery.py}
+  '';
 in
 {
   # Hyprland Wayland Compositor Configuration
@@ -420,6 +426,7 @@ in
         modules-right = [
           "pulseaudio"
           "custom/network"
+          "custom/keychron"
           "cpu"
           "memory"
           "temperature"
@@ -512,6 +519,13 @@ in
           interval = 5;
         };
 
+        # See keychronBattery at the top of this file.
+        "custom/keychron" = {
+          exec = lib.getExe keychronBattery;
+          return-type = "json";
+          interval = 300;
+        };
+
         pulseaudio = {
           format = "{icon} {volume}%";
           format-bluetooth = "{icon} {volume}%";
@@ -574,12 +588,26 @@ in
       #temperature,
       #backlight,
       #custom-network,
+      #custom-keychron,
       #pulseaudio,
       #tray {
         padding: 0 10px;
         color: #ffffff;
       }
 
+      #custom-keychron.stale {
+        color: #888888;
+      }
+
+      #custom-keychron.warning {
+        color: #ffb454;
+      }
+
+      #custom-keychron.critical {
+        background-color: #f53c3c;
+      }
+
+      #custom-keychron.charging,
       #battery.charging, #battery.plugged {
         color: #26A65B;
       }

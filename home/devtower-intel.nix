@@ -35,6 +35,20 @@ in
       autoLoad = true;
     };
 
+  # WhisperFlow's hold-to-talk key: the Q6 Max's circle key (F13, evdev 183)
+  # instead of its default AltGr, which types accents on the UK layout. The app
+  # rewrites this file from its settings window, so it is only seeded when
+  # missing; the app fills in every other default.
+  home.activation.seedWhisperFlowTrigger = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    whisperflowConfig="${config.xdg.configHome}/whisper-flow/config.json"
+    if [ ! -e "$whisperflowConfig" ]; then
+      run mkdir -p "$(dirname "$whisperflowConfig")"
+      run install -m 0644 ${pkgs.writeText "whisper-flow-config.json" (builtins.toJSON {
+        trigger_keys = [ "key:ev:183" ];
+      })} "$whisperflowConfig"
+    fi
+  '';
+
   # The 40-workspace map above needs its own cheat sheet; SUPER + / reads
   # this path.
   home.file.".config/hypr/KEYBINDS.md".source =

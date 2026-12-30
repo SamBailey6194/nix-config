@@ -205,6 +205,19 @@ is Yazi too: it floats over the app, on the current workspace.
 | `Mic Mute`           | Toggle mic mute         |
 | `Brightness Up/Down` | Adjust brightness (5%)  |
 
+## Q6 Max keys above the numpad
+
+| Key | Alone                              | With `SUPER`                    |
+|-----|------------------------------------|---------------------------------|
+| `○` | Hold to dictate (WhisperFlow)      | Start / stop meeting recording  |
+| `△` | Workspace 2 (terminals)            | Workspace 41 (Replit)           |
+| `□` | Workspace 31 (nix-config)          | Fullscreen                      |
+| `✕` | Toggle scratchpad                  | Close window                    |
+
+The first `○` press after login starts WhisperFlow; hold to talk once it has
+loaded. Tap `SUPER + ○` rather than holding it: WhisperFlow ignores `SUPER`, so
+a hold over 0.3 s dictates too.
+
 ## Mouse
 
 | Keybind              | Action                  |

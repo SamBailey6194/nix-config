@@ -92,3 +92,38 @@ end
 
 hl.bind(mod .. " + comma", swap_side,
     { description = "Move the focused workspace between the centre and left monitors" })
+
+-- ── Q6 Max: the four keys above the numpad ────────────────────────────
+--
+-- Circle, triangle, square and cross send F13-F16 from the keyboard's stock
+-- keymap (docs/KEYCHRON.md). Bound by XKB keycode (evdev code + 8), because
+-- XKB names these keys XF86Tools and XF86Launch5-7 rather than F13-F16.
+--
+--            alone                      with SUPER
+--   circle   hold to dictate            start / stop a meeting recording
+--   triangle workspace 2 (terminals)    workspace 41 (Replit)
+--   square   workspace 31 (nix-config)  fullscreen
+--   cross    scratchpad                 close window
+local circle, triangle, square, cross = "code:191", "code:192", "code:193", "code:194"
+
+-- WhisperFlow reads the held key from evdev itself (trigger key:ev:183, seeded
+-- by home/devtower-intel.nix), so this bind only starts the app when it is not
+-- running yet. The first press after login therefore launches it; dictation
+-- works once its model has loaded.
+hl.bind(circle, hl.dsp.exec_cmd("pgrep -u \"$USER\" -f 'bin/[.]?whisperflow' >/dev/null || whisperflow"),
+    { description = "Dictation: hold to talk (first press starts WhisperFlow)" })
+
+-- `meeting-notes stop` fails when nothing is recording, which is the cue to
+-- open a terminal with the `just meeting` questions instead. Processing carries
+-- on in that same terminal after a stop, so --hold keeps its output readable.
+hl.bind(mod .. " + " .. circle, hl.dsp.exec_cmd(
+    "meeting-notes stop || kitty --hold --title 'Meeting recording' "
+    .. "just --justfile \"$HOME/Repos/personal/nix-config/justfile\" meeting"),
+    { description = "Meeting recording: start (asks the questions) or stop" })
+
+hl.bind(triangle, hl.dsp.focus({ workspace = 2 }))
+hl.bind(mod .. " + " .. triangle, hl.dsp.focus({ workspace = 41 }))
+hl.bind(square, hl.dsp.focus({ workspace = vars.devLayout.nixConfig }))
+hl.bind(mod .. " + " .. square, hl.dsp.window.fullscreen())
+hl.bind(cross, hl.dsp.workspace.toggle_special("magic"))
+hl.bind(mod .. " + " .. cross, hl.dsp.window.close())
