@@ -11,6 +11,7 @@ in
   imports = [
     inputs.home-manager.darwinModules.home-manager
     ./aerospace.nix # tiling window manager
+    ../../modules/software/speedtest.nix # `just speedtest`
   ];
 
   nixpkgs.hostPlatform = "aarch64-darwin";

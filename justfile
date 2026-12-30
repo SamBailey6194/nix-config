@@ -1020,6 +1020,12 @@ clean-all: clean-rust clean-generations
 # Network
 # ============================================================================
 
+# Internet speed test, compared across tools (docs/SPEEDTEST.md). Default: all three.
+# Options: --go, --cf, --libre (combine freely), --download-only, --upload-only, --json
+[positional-arguments]
+speedtest *ARGS:
+    speedtest "$@"
+
 # Pick a saved Wi-Fi profile and connect to it
 wifi:
     #!/usr/bin/env bash

@@ -5,6 +5,7 @@
     ./resource-control.nix
     ./tmux.nix
     ../software/media-jobs.nix
+    ../software/speedtest.nix
   ];
 
   # Nix-specific settings and optimizations

@@ -4,6 +4,7 @@
   SQLite history, deterministic routing and desktop alerts.
 - [Media tools and resource limits](MEDIA-WORKLOADS.md) — FFmpeg/ffprobe,
   WhisperX, WhisperFlow, Rhubarb, and systemd workload safeguards.
+- [Internet speed test](SPEEDTEST.md) — `just speedtest`: speedtest-go, Cloudflare and LibreSpeed, compared.
 - [Local models](LOCAL-LLM.md) — CUDA/OpenBLAS, full-context feasibility and OpenCode.
 - [Meeting notes](MEETING-NOTES.md) — two-track GoXLR/HDMI capture, GPU transcription,
   speaker naming and Claude or local summaries with action points; in-person D&D session
