@@ -96,6 +96,9 @@
   # Hardened sshd: keys only, no root login, fail2ban (never bans this
   # repo's WireGuard peers; the tailnet is not exempt). modules/security/ssh-daemon.nix
   security.sshDaemon.enable = true;
+  # Nothing SSHes into the laptop: keep port 22 closed on Wi-Fi and Ethernet.
+  # Tailnet peers are governed by networking.tailnetFirewall.allowSsh.
+  security.sshDaemon.firewallInterfaces = [ ];
   # Conservative kernel/network sysctl hardening (modules/security/kernel-hardening.nix).
   # Keeps ptrace for your own children (1), loose rp_filter, and forwarding as the WireGuard modules set it.
   security.kernelHardening.enable = true;
