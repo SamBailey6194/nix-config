@@ -158,6 +158,10 @@ fn run() -> Result<()> {
             print_help();
             Ok(())
         }
+        Mode::Version => {
+            println!("dev-layout {}", env!("CARGO_PKG_VERSION"));
+            Ok(())
+        }
         Mode::NixConfig { editor } => nix_config_layout(editor),
         Mode::New {
             path,
@@ -176,6 +180,7 @@ fn run() -> Result<()> {
 
 enum Mode {
     Help,
+    Version,
     NixConfig {
         editor: Editor,
     },
@@ -198,6 +203,7 @@ fn parse_args(args: Vec<String>) -> Result<Mode> {
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "-h" | "--help" => return Ok(Mode::Help),
+            "-V" | "--version" => return Ok(Mode::Version),
             "--new" => new_space = true,
             "--nvim" => editor = Editor::Neovim,
             "--remote" => {
@@ -271,6 +277,7 @@ fn print_help() {
     println!("                               Zed uses its SSH remote development, Neovim");
     println!("                               runs over ssh -t in a tinted Kitty");
     println!("    dev-layout --help          show this help");
+    println!("    dev-layout --version       show the version");
     println!();
     println!("SHAPE:");
     println!("    Either editor is one window filling the whole workspace:");

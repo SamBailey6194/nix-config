@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 
 /// Per-folder encryption management with gocryptfs
 #[derive(Parser)]
-#[command(name = "vault-manage")]
+#[command(name = "vault-manage", version)]
 #[command(about = "Manage encrypted vaults with gocryptfs", long_about = None)]
 struct Cli {
     #[command(subcommand)]

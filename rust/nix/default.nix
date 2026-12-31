@@ -4,7 +4,7 @@
 #
 # Usage:
 #   packages = import ./rust/nix { inherit pkgs; };
-#   packages.malware-scanner  # => /nix/store/...-malware-scanner-0.1.0
+#   packages.malware-scanner  # => /nix/store/...-malware-scanner-<version from its Cargo.toml>
 { pkgs }:
 
 let
@@ -33,7 +33,7 @@ let
     description ? "${pname} - NixOS configuration tool",
   }: rustPlatform.buildRustPackage {
     inherit pname nativeBuildInputs buildInputs;
-    version = "0.1.0";
+    inherit ((lib.importTOML (../. + "/${pname}/Cargo.toml")).package) version;
     src = workspaceSrc;
     cargoLock.lockFile = ../Cargo.lock;
     cargoBuildFlags = [ "--package" pname ];

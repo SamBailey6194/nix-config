@@ -7,7 +7,7 @@ use std::process::Command;
 const MDADM_CONF: &str = "/etc/mdadm.conf";
 
 #[derive(Parser)]
-#[command(name = "raid-manage")]
+#[command(name = "raid-manage", version)]
 #[command(about = "RAID (mdadm) storage management helper", long_about = None)]
 struct Cli {
     #[command(subcommand)]

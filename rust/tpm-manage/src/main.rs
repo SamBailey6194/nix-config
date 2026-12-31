@@ -7,7 +7,7 @@ use std::process::Command;
 
 /// TPM2 management CLI
 #[derive(Parser)]
-#[command(name = "tpm-manage")]
+#[command(name = "tpm-manage", version)]
 #[command(about = "Manage TPM2 devices and LUKS enrollments", long_about = None)]
 struct Cli {
     #[command(subcommand)]

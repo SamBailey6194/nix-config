@@ -11,7 +11,7 @@ const CONFIG_DIR: &str = "/var/lib/restic";
 const CONFIG_FILE: &str = "config.json";
 
 #[derive(Parser)]
-#[command(name = "restic-manage")]
+#[command(name = "restic-manage", version)]
 #[command(about = "Runtime Restic backup configuration manager", long_about = None)]
 struct Cli {
     #[command(subcommand)]

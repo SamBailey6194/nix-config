@@ -1,7 +1,7 @@
 # Rust Tooling for NixOS Configuration
 
-**Last Updated**: 29/01/2026
-**Version**: 0.7.0
+**Last Updated**: 31/12/2026
+**Version**: per crate (`just versions`)
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -177,6 +177,30 @@ cargo fmt
 # Check formatting without changing
 cargo fmt --check
 ```
+
+## Versioning
+
+Each crate has its own version in its `Cargo.toml` and its own `CHANGELOG.md`.
+The repository's version (`VERSION`) is separate. Nix package names and each
+tool's `--version` take the number from `Cargo.toml`.
+
+Versions follow Cargo's rules for 0.x releases:
+
+- **0.Y**: breaking, such as a removed or renamed option, a changed config
+  format or exit code, or a changed public library API
+- **0.y.Z**: anything compatible, features included
+
+To release a change to a crate:
+
+1. Set the new `version` in `rust/<crate>/Cargo.toml` (and in the header of its
+   `README.md`, if it has one).
+2. Move its `[Unreleased]` notes under the new version and date in
+   `rust/<crate>/CHANGELOG.md`.
+3. In the dev shell, run `cargo update --workspace --offline` in `rust/`. For
+   `agenix-helper`, `malware-scanner` and `wireguard-helper`, also run
+   `cargo update --offline <crate>` in `rust/fuzz/`.
+4. Run `just check-versions`. `just versions` lists every version with the
+   commits made since it was set.
 
 ## Integration with NixOS
 

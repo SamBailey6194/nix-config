@@ -1,7 +1,7 @@
 # Release Notes
 
-**Last Updated**: 16/09/2026
-**Version**: 1.5.0
+**Last Updated**: 31/12/2026
+**Version**: 2.0.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -16,6 +16,56 @@
 ---
 
 ## Latest Release
+
+### Version 2.0.0 - 31 December 2026
+
+#### What's New
+
+**A New Main Computer, And A Lighter Laptop**
+The desktop now runs this setup across three screens, and does the heavy work for the laptop:
+- The laptop connects to the desktop over a private, encrypted link, at home or away
+- Files on the desktop's data drive open on the laptop as if they were local
+- A USB device plugged into the laptop can be used on the desktop
+
+**One Layout Everywhere**
+Every computer now has the same 50 workspaces and the same shortcuts, so each app always opens in the same place:
+- Press `SUPER + A`, then one key, to open almost any app
+- Press `SUPER + /` to see all the shortcuts
+
+**Mail, Calendar And Files**
+- A fast, keyboard-driven mail app and calendar
+- A new file manager that also appears when you open or save a file
+- Downloads are checked for viruses and given tidy names automatically
+
+**Notes From Your Meetings**
+Record a call and get a written transcript, with who said what and a list of action points. There is a version for tabletop game nights too. You can also dictate into any app.
+
+**AI That Runs At Home**
+AI models can now run entirely on the desktop, without sending anything to the internet. The coding assistants all share the same tools and rules.
+
+**Keyboards And Mice From The Start**
+Your Keychron keyboards and mice work from the moment the computer starts, including at the disk password screen, when connected by cable or their own receiver.
+
+#### Safer By Default
+- The desktop's drives are encrypted, with a nightly copy of your data and a way to test that they can be recovered
+- Your phone is backed up twice a week, with instructions for restoring it to a new one
+- Drives are checked regularly, and you are warned if one starts to fail
+- Remote logins need a key; passwords are no longer accepted
+- Virus scanning raises fewer false alarms and can no longer delay start-up
+
+#### What You Need To Do
+- Restart after installing this update, rather than applying it while you work
+- Learn the new shortcuts: `SUPER + SHIFT` with a number now switches workspace instead of moving a window
+- Set up your mail accounts again in the new mail app
+- Move anything you still need out of Affinity, Obsidian, Discord and the old mail app, which have been removed
+- Do office and design work on the desktop, because those apps are no longer on the laptop
+
+#### Coming Later
+A setup for a work Mac is written, but it has not been tried on a real one yet.
+
+---
+
+## Previous Releases
 
 ### Version 1.5.0 - 16 September 2026
 
@@ -40,8 +90,6 @@ The fix is deliberately narrow. Making these libraries available to everything o
 A new `just check-playwright` command tells you which browser-testing version your projects should use, so an update to the system never quietly breaks a test suite.
 
 ---
-
-## Previous Releases
 
 ### Version 1.4.0 - 22 February 2026
 

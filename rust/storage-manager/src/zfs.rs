@@ -8,7 +8,7 @@ use std::process::Command;
 const SCHEDULE_FILE: &str = "/etc/zfs/snapshot-schedule.conf";
 
 #[derive(Parser)]
-#[command(name = "zfs-manage")]
+#[command(name = "zfs-manage", version)]
 #[command(about = "ZFS storage management helper", long_about = None)]
 struct Cli {
     #[command(subcommand)]

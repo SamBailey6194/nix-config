@@ -13,7 +13,7 @@ mod wg_config;
 use commands::{cgroup_launch, init, metrics, rotate, status, verify};
 
 #[derive(Parser)]
-#[command(name = "wireguard-helper")]
+#[command(name = "wireguard-helper", version)]
 #[command(about = "Mullvad WireGuard VPN management tool with multi-hop routing", long_about = None)]
 struct Cli {
     #[command(subcommand)]

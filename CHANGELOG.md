@@ -1,7 +1,7 @@
 # Changelog
 
-**Last Updated**: 16/09/2026
-**Version**: 1.5.0
+**Last Updated**: 31/12/2026
+**Version**: 2.0.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -11,6 +11,7 @@
 ## Table of Contents
 
 - [Unreleased](#unreleased)
+- [2.0.0 - 31/12/2026](#200---31122026)
 - [1.5.0 - 16/09/2026](#150---16092026)
 - [1.4.0 - 22/02/2026](#140---22022026)
 - [1.3.1 - 22/02/2026](#131---22022026)
@@ -47,36 +48,140 @@
 
 ## [Unreleased]
 
+---
+
+## [2.0.0] - 31/12/2026
+
+A new main desktop (devtower-intel), laptop-intel as its thin client, one shared workspace map, local AI models, hardened SSH and encrypted data drives. This section describes the net result of the work since 1.5.0, not each step on the way.
+
+### Breaking changes
+- **Workspaces and keybinds**: every Hyprland device now uses the same 50 workspaces. `SUPER + SHIFT + number` switches to workspaces 11-20 instead of moving a window, and `SUPER + .` followed by a number moves it. Relearn the map with `SUPER + /` (`config/hypr/KEYBINDS.md`)
+- **`/tmp` subvolume**: apply this release first with `just rebuild --boot` and a reboot, because `/tmp` moves to its own `@tmp` btrfs subvolume, which is created automatically
+- **SSH logins** (full stages): password and root login are refused. Install a key on each machine before rebuilding it
+- **Tailscale**: devices on the tailnet reach only ports opened in the NixOS firewall or listed in `networking.tailnetFirewall`, and receiving files with Taildrop no longer works
+- **Removed applications**: move anything still kept in Affinity, Obsidian, Discord or Claws Mail; Thunar is replaced by Yazi. laptop-intel also loses its office and creative apps
+- **Mail**: Claws Mail accounts are not carried over; set the accounts up for aerc (`docs/EMAIL.md`)
+- **Secrets**: devtower-intel's user key is the master editing key and an offline recovery key is its backup. The laptop's user key now opens only laptop-intel's secrets
+- **`just add-server` is broken**: it and `agenix-helper add-server` never encrypt and discard the generated keys. Follow the manual steps in `docs/SECRETS.md`
+- **LUKS recipes**: `just enroll-tpm2`, `test-luks-passphrase`, `setup-tpm2` and `backup-luks-headers` take a LUKS UUID and refuse `/dev/sdX` names. Delete `preLVM` from any host that still sets it
+- **New Git repositories use SHA-256**: use `git init-remote <url> [dir]` when the repository has a remote, so that the object formats match
+- **Browser downloads** always go to `~/Downloads`, where the download sorter scans them and renames them to kebab case. Use Save As for another folder
+- **Claude Code**: Claude-in-Chrome is denied in favour of the DevTools MCP servers, and the Syntek, D&D and plugin-dev plugins are off by default
+- **Neovim**: signature help moved from `<C-k>` to `<leader>k`, and `SUPER + SHIFT + Return` opens the nix-config layout. Plain Neovim is on `SUPER + ALT + Return`
+- **Dev shell**: entering it no longer builds the Rust tools; run `just build-rust` for a local build
+- **JACK applications** must be started with `pw-jack`
+
 ### Added
-- **Hot-desk monitor** on laptop-intel and framework: ASUS VA249HG over HDMI, 1920x1080 at 120 Hz to the right of the laptop screen, matched by model rather than serial or connector. `SUPER + comma` moves the focused workspace to the other monitor and back
-- **Work Mac** (`work-mac`, `docs/MACOS.md`): nix-darwin configuration for an Apple silicon MacBook with Microsoft 365, Teams, Replit, Xcode, AeroSpace tiling (Hyprland's binds and workspace numbers) and five browsers, plus the shared zsh, kitty, tmux, Git, Zed and Neovim modules. `just rebuild-mac` and `just check-mac`. `ssh devtower` from it uses a separate SSH-only WireGuard tunnel (`wg-mac`, UDP 51823, `hosts/devtower-intel/mac-tunnel.nix`), off until the Mac's key is set. Premier is its only GitHub account, used for every repo. kitty moved to `home/modules/kitty.nix` and GitHub's host keys to `modules/core/github-known-hosts.nix` so both systems share them; the four-account Git setup is now `home/modules/git-accounts.nix`, NixOS only
-- **Scrapling MCP server** (`scrapling`) for Claude Code, Codex, Antigravity and OpenCode: `uvx --from "scrapling[ai]==0.4.15" --with "playwright==<bundle>" scrapling mcp` through the shared launcher and the wrapped uv; no credentials. The `playwright` pin is `python3Packages.playwright.version` (1.63.0). Both browser fetchers (DynamicFetcher, StealthyFetcher) launch the nixpkgs Chromium 1243; `real_chrome` is unavailable on NixOS
-- **Playwright MCP server** (`playwright`) for every client: nixpkgs `playwright-mcp` through the shared launcher, on the same browser bundle; headed on the desktop session, headless without one; no credentials
-- **code-review-graph** (2.3.9) on PATH and as a shared MCP server (`code-review-graph`) for Claude Code, Codex, Antigravity and OpenCode: `pkgs/code-review-graph.nix`, a pinned `uvx --from "code-review-graph==2.3.9"` wrapper through the wrapped uv (not in nixpkgs; it needs `tree-sitter-language-pack<1`). The server follows each client's working directory; `CRG_HOME` moves to `$XDG_STATE_HOME/code-review-graph`, so a server started in `~` no longer treats the home directory as a project. Projects whose hooks call the bare command (syntek-base's PostToolUse refresh and SessionStart `status`, lefthook's `detect-changes`) now actually run them
-- **graphify** (0.9.91) on PATH (`graphify`, `graphify-mcp`, `graphify-python`), as a shared MCP server (`graphify`) for every client, and as the `/graphify` skill for every client: `pkgs/graphify`, nixpkgs' 0.9.74 bumped, with its `mcp`, `watch`, `pdf`, `video` and `gemini`/`openai` extras; `graphify hook install` pins the profile interpreter rather than a store path. Its skill is patched to use `graphify-python` instead of `uv tool run --from graphifyy` / `pip install graphifyy`, and links into `~/.claude/skills`, `~/.agents/skills` (Codex), `~/.config/opencode/skills` and `~/.gemini/config/skills` (agy). Leiden is not packaged (graspologic-native too old), so clustering uses networkx's Louvain
-- **Claude Code permissions**: `mcp__code-review-graph__*` and `mcp__graphify__*` allowed; `mcp__code-review-graph__apply_refactor_tool`, which edits source files, set to ask
-- **bun** in the development packages, beside pnpm
-- **SQL viewers**: DBeaver (`dbeaver-bin`) and lazysql on every dev host (`modules/software/development.nix`); vim-dadbod, vim-dadbod-ui and vim-dadbod-completion in Neovim with a `<leader>d` group, the drawer handled as a side panel, run-on-save kept (`docs/NEOVIM-SETUP.md`); a Zed `lazysql` task on `ctrl-alt-d`. work-mac gets psql, the MariaDB client, sqlite3 and lazysql (no DBeaver). DDEV connection URLs in `docs/DDEV-HTTPS.md`
-- **DDEV HTTPS trust** (`docs/DDEV-HTTPS.md`): `just ddev-ca` writes each machine's public mkcert CA to `certs/mkcert/<host>.pem`. The CA signs every DDEV project, so this is done once per machine. `modules/software/ddev-ca.nix` adds it to the system bundle, the Gecko policies add it with `Certificates.Install` (so fresh MCP profiles trust it), and `home/modules/ddev-ca.nix` adds it to `~/.pki/nssdb` for Brave and Playwright's Chromium
+
+**Hosts**
+- **devtower-intel**: the devtower stages on the current Intel and NVIDIA desktop, with three monitors, encrypted drives, its own dashboard and apps opened at login
+- **Laptop as a thin client** (`docs/LAPTOP-TUNNEL.md`): laptop-intel reaches the desktop over its own split WireGuard tunnel, with `ssh devtower`, the data drive at `~/devtower`, forwarded dev server ports and Zed remote projects
+- **USB devices over the tunnel**: `usb-share` lends a device plugged into the laptop to the desktop, with no new firewall port
+- **Work Mac** (`work-mac`, `docs/MACOS.md`): a nix-darwin configuration with AeroSpace tiling on Hyprland's binds, applied with `just rebuild-mac`. Only evaluated so far, not yet run on a Mac
+
+**Desktop**
+- **App launcher keys**: `SUPER + A`, then one key, opens an app on its own workspace; `SHIFT` opens the matching Craft app
+- **Workspace navigation**: `SUPER + G` goes to any workspace, `SUPER + comma` moves the focused one to another monitor, and number binds also work on the numpad
+- **Yazi file manager** on `SUPER + F`, also used as the Open/Save dialog; udiskie mounts removable drives
+- **Download sorter** (`docs/DOWNLOAD-SORTER.md`): scans settled downloads with ClamAV, renames them and keeps a history. Moving files by rule is optional and off
+- **Craft apps**: the ArtCraft suite on creative and full stages, with their command-line tools; `just update-craft` bumps them
+- **Replit desktop app and phone mirroring** with scrcpy, both on `SUPER + A` keys
+- **System monitors**: btop on `SUPER + M` with htop moved to `SUPER + SHIFT + M`, nvtop on hosts with a GPU, and `SUPER + Escape` to restore the dashboard on laptop-intel and devtower-intel
+- **Hot-desk monitor** on laptop-intel and framework, matched by model so any desk's unit works
+- **Selawik font**, aliased to Segoe UI, and xclip for XWayland apps
+
+**Mail and calendar**
+- **aerc** on `SUPER + E` (`docs/EMAIL.md`): business mailboxes with a password per device, and OAuth2 through oama for the other accounts
+- **Terminal calendar** on devtower-intel (`docs/CALENDAR.md`): khal on `SUPER + SHIFT + C`, synchronised every five minutes
+
+**Storage and backup**
+- **Encrypted drives on devtower-intel**: separate LUKS2 drives for `/home` and for Docker, virtual machines, client servers and models, unlocked by TPM2 with a passphrase fallback, and a VeraCrypt data drive with a nightly mirror that keeps 30 days of history
+- **Phone backup** (`docs/PHONE-PHOTO-SYNC.md`): the phone's shared storage goes to devtower-intel every Sunday and Wednesday over a dedicated WireGuard tunnel, with a documented restore
+- **Disk health** on every NixOS host (`docs/DISK-HEALTH.md`): scheduled self-tests, alerts, and `just disk-health`, `disk-test` and `disk-detail`
+- **Disk space prevention** on devtower-intel (`docs/DISK-PREVENTION.md`): early garbage collection, Docker cache and log limits, and Cargo output outside repositories
+- **Client server deployments**: `just deploy-client` builds into a separate Nix store on an encrypted drive
+
+**AI agents**
+- **Agent CLIs**: Codex, Antigravity, OpenCode and Perplexity beside Claude Code
+- **Shared MCP servers** (`docs/SHARED-MCP.md`): one inventory for every client, now with Scrapling, Playwright, code-review-graph, graphify, Blender and browser DevTools, plus DaVinci Resolve for Claude Code. Most load only in projects that ask for them (`just mcp-project`)
+- **Local models on devtower-intel** (`docs/LOCAL-LLM.md`): llama.cpp with CUDA behind llama-swap, controlled with `just llama-*` and measured with `just llm-session` and `just llm-bench`
+- **Shared agent rules**: `AGENTS.md`, notes on the Nix source policy and terminal tools, the TypeSafe skill with `just jev`, and language servers for Claude Code and OpenCode
+
+**Development**
+- **Neovim layouts**: `dev-layout --nvim` builds the same layouts as Zed, and layout keys focus an open layout instead of starting a second
+- **Languages in both editors**: Swift, Kotlin, Slint, Docker, GraphQL, Prisma, PostgreSQL, Kubernetes, Helm, Quadlet, Django and log files
+- **SQL viewers**: DBeaver on workspace 44, lazysql, and vim-dadbod in Neovim (`<leader>d`)
+- **Containers and brokers**: Podman beside Docker, Kubernetes tools, and command-line tools for Redis, Kafka and RabbitMQ, with no services enabled
+- **Mobile testing**: `adb`, `fastboot`, an `android-emulator` command, and iPhone tools
+- **DDEV HTTPS trust** (`docs/DDEV-HTTPS.md`): `just ddev-ca` creates one mkcert CA per machine, trusted by the system and every browser
+- **tmux on every host**: interactive `ssh` logins attach to a `main` session on the far end. Bypass it with `command ssh`
+- **Update checks**: `just check-updates`, `just preview-update` and `just diff-nvd` show what an update would change before it is applied
+- **More command-line tools**, including Snyk, Context7, grype, wrangler, Ansible, vhs, hyperfine, bun and `just aws` for SSO logins
+- **Global EditorConfig**: `linters/.editorconfig` is installed as `~/.editorconfig`, and projects can override it
+
+**Media**
+- **Meeting notes** (`docs/MEETING-NOTES.md`): `just meeting` records, transcribes and writes notes with action points on devtower-intel; `just dnd` does the same for in-person D&D sessions on laptop-intel
+- **WhisperFlow dictation and WhisperX transcription**, with WhisperFlow's interface translated into English
+- **Creative tools**: MakeMKV, HandBrake, Rhubarb Lip Sync, espeak-ng, OpenSCAD and OrcaSlicer
+
+**Hardware and network**
+- **Keychron keyboards and mice** (`docs/KEYCHRON.md`) work from the boot menu and LUKS prompt onwards
+- **GoXLR and printer** on devtower-intel: the GoXLR Mini starts with the session, and the HP DeskJet is a driverless local queue
+- **Stress and speed tests**: `just stresstest`, a rescue ISO (`just build-stresstest-iso`) and `just speedtest`
+- **rEFInd boot menu** on devtower-intel's full stage, started through systemd-boot, which remains the fallback
+- **Server access**: a split-tunnel admin VPN (`docs/DESKTOP-CONNECTIVITY.md`), and per-device server login keys (`modules/core/server-ssh-keys.nix`)
 
 ### Changed
-- **WhisperFlow in English**: its German-only interface is translated at build time (`pkgs/whisperflow-english.py`), and devtower-intel seeds English as the dictation language
-- **Default microphone on devtower-intel**: the GoXLR's Chat Mic, ahead of the USB capture card that WirePlumber preferred
-- **DBeaver on workspace 44**: it has its own window rule instead of taking the first free overflow workspace, and `SUPER + A`, `CTRL + D` launches it. The spares are now 45-50
-- **Gecko proxy policies**: `.ddev.site` added to `Proxy.Passthrough` in Firefox Developer Edition, LibreWolf and Zen, matching Brave's `ProxyBypassList`. Squid previously answered DDEV sites with "Access Denied". The proxy and its lock are unchanged; the policy hashes change, so the squid-digest watcher reports the rebuild
-- **devtower-intel data volume at F:**: `davinciDriveLetter = "f"`, the letter Windows VeraCrypt mounts the WD at, so Affinity's Wine prefix maps `f:` to `/mnt/data`. The Windows checklist and Resolve notes record the Personal and Business libraries, the SSD-first Media Storage and the `F:\` mapped mount, with the Windows half still to do
-- **Flake inputs updated** (29/12/2026): nixpkgs (nixos-unstable) 16/12 -> 28/12 (uv 0.14.0, antigravity-cli 1.6.2, electron 45.8.2), home-manager, Hyprland, nix-darwin, zen-browser, affinity-nix, claude-code-nix and codex-cli-nix
-- **Pinned packages**: copier 9.19.1 -> 9.19.3 (GHSA-9chr-p9rw-f6j4, GHSA-gphj-7pjm-g589, GHSA-6v92-69x2-366q), maturin 1.16.0 -> 1.17.3, replit-desktop 1.1.37 -> 1.1.39, pymobiledevice3 11.80.0 -> 11.84.0. The rust-bindgen and cargo-cyclonedx overrides are gone: nixpkgs now has the same version (and, for cargo-cyclonedx, the fixed source hash)
-- **`pkgs/uv-manylinux.nix`**: `patchright` constraint 1.61.2 -> 1.63.0. Scrapling 0.4.15's `fetchers` extra needs `patchright>=1.62.1`, so 1.61.2 made `scrapling[ai]` unresolvable; 1.63.0 asks for exactly the 1.63.0 bundle's revisions (chromium 1243, firefox 1543, webkit 2359, ffmpeg 1011)
+
+**Desktop**
+- **Hyprland comes from nixpkgs**, so it shares glibc and Mesa with the system; the mismatch had stopped it from starting
+- **Brave opens links on devtower-intel**; Zen stays the default elsewhere. Audio, images and video open in Amberol, imv and mpv on every device
+- **Browser policies on every desktop stage**: they now come from the browser packages, and all four browsers use the local Squid proxy. Zen, Brave and Firefox layout settings now take effect
+
+**Rust tools**
+- **Separate versions**: each crate now has its own version and changelog (`rust/<crate>/CHANGELOG.md`). `just versions` lists them and `just check-versions` catches mismatches
+- **Versioning rule**: every change now needs a version bump and changelog entry in the same commit (`.claude/CLAUDE.md`)
+- **`malware-scanner` uses yara-x**, VirusTotal's Rust engine, instead of regex matching
+- **Cargo subcommands** such as cargo-deny, cargo-nextest and cargo-fuzz come from Nix, with cargo-xwin, cargo-zigbuild and Wine for cross-OS builds
+- **Workspace dependencies** moved to their latest releases, with Clippy clean under `-D warnings`
+
+**System**
+- **Resource limits**: heavy jobs run in a shared slice with memory and CPU ceilings (`docs/MEDIA-WORKLOADS.md`), Nix builds yield to the desktop, and zram is on at every stage
+- **Nix clean-up** keeps the newest five system and Home Manager generations, with no age rule
+- **Backup retention defaults** are 7 daily, 5 weekly, 12 monthly and 7 yearly
+- **Flake inputs updated** to December 2026 (nixpkgs of 28/12/2026), with Node.js 26 LTS as the system Node
+
+**Development and secrets**
+- **Neovim panels** match Zed's docks, terminals open as tabs and each coding agent has a toggle (`docs/NEOVIM-SETUP.md`)
+- **Claude Code settings** are shared from `config/claude/settings-base.json`, and Codex, OpenCode and Antigravity receive the same global instructions
+- **`just rekey-secrets`** rekeys only files whose recipients changed and lists the ones it cannot open, instead of stopping at the first
+- **`just edit-secret`** opens restricted nano in the same terminal; set `SECRET_EDITOR` to use another editor
 
 ### Removed
-- **Affinity apps** (Designer, Photo, Publisher): the `affinity-nix` flake input and overlay, the packages on every creative and full stage, devtower-intel's Wine drive-letter link (`davinciDriveLetter`), the `SUPER + D/P/B` keybinds and the DavinciProj `g a` key in Yazi. Unused, and the 28/12 affinity-nix revision no longer built (its winetricks cache fetches a `NetFx64.exe` Microsoft has taken down)
+- **Affinity apps**, with the `affinity-nix` input and the `SUPER + D/P/B` keybinds; they were unused and no longer built
+- **Obsidian, Discord, Thunar and Claws Mail**, and the unused rclone Google Drive module (`home/modules/cloud.nix`)
+- **Office suite, GIMP, Inkscape and Krita on laptop-intel**. Other hosts can opt out with `software.office.enable` and `software.media.extras.enable`
 
 ### Fixed
-- **WhisperFlow on the GPU** (devtower-intel): it used nixpkgs' CPU-only CTranslate2, so CUDA failed with a notification at every start. It now shares meeting-notes' CUDA build (`pkgs/ctranslate2-cuda.nix`)
-- **WhisperFlow dictation**: the overlay no longer opens on an overflow workspace and takes focus from the app being dictated into, and text is pasted with `Shift+Insert`, which also works in terminals (Zed, Kitty)
-- **Malware scanner false alarms**: low-confidence matches are logged as `Suspicious` and counted apart from threats. Ransom words in documentation and obfuscation strings in large built JavaScript bundles are now suspicious only, so source code unpacked in `/tmp` during a boot scan raises fewer alerts (`docs/SECURITY-HARDENING.md`)
-- **Shared MCP launcher**: every key in `/run/agenix/claude-secrets` is now removed unless the server needs it; `TYPESAFE_API_KEY` (and any unlisted key) previously reached every shared server
+- **Malware scanner false alarms**: low-confidence matches are logged as `Suspicious` rather than as threats, and updated YARA rules now reach the running system
+- **Malware scanning on laptop-intel**: the boot scan and real-time monitor, off in 1.5.0, are on again. The scan runs in the background and cannot block boot
+- **`just check`** evaluates hosts one at a time under a memory cap, and accepts host names
+- **Dev shell start-up** no longer stalls direnv and Zed, and evaluating the flake no longer copies 2.5 GB of fuzzing build files into the store
+- **GitHub SSH aliases** resolve on NixOS with pinned host keys, and `secrets-verify` checks the key names that agenix deploys
+- **`dev-layout`** is now installed, so its keybinds work
+- **Claude Code hook timeouts** are given in seconds, as Claude Code expects, instead of milliseconds
+- **Python browser tools**: the wrapped `uv` holds Playwright and Patchright to versions that match the installed browsers
+
+### Security
+- **Hardened SSH** on full stages: keys only, fail2ban, and ed25519 and ML-DSA host keys. devtower-intel accepts SSH only through its WireGuard tunnels
+- **System hardening** (`docs/SECURITY-HARDENING.md`): kernel sysctls, AIDE integrity checks (`just aide-check`) and scheduled vulnerability scans (`just vuln-scan`)
+- **Downloads**: ClamAV scans files on opening and quarantines detections. Files too large to scan whole are unpacked or held until `just approve-download`
+- **Encrypted folders**: gocryptfs vaults and the encryption tools are enabled on full stages
+- **LUKS recovery**: age-encrypted header backups on a USB stick (`just luks-backup-usb`, `just luks-header-verify`) and passphrase copies in agenix
+- **AI agents**: each MCP server receives only the keys it needs, Claude Code asks before force pushes and cannot skip Git hooks, and local models are pinned, checksummed and sandboxed
+- **GNOME Keyring** unlocks at login, so apps can store sign-ins there instead of in plaintext files
+
+Version: 1.5.0 → 2.0.0
 
 ---
 
@@ -101,6 +206,51 @@
 
 ### Notes
 - Consumers of the nixpkgs browser bundle must use the Python `playwright` release whose Chromium revision it ships. With the current `flake.lock` that is `playwright==1.61.0` — not derivable by hand from `playwright-driver` 1.61.1, as there is no PyPI 1.61.1. A mismatch fails loudly with `Executable doesn't exist at .../chromium_headless_shell-<rev>`.
+
+### Also in this release (documented later, 31/12/2026)
+
+Changes made between 1.4.0 and 1.5.0 that were not recorded at the time.
+
+**Added**
+- **Browser accountability**: Brave, LibreWolf, Firefox Developer Edition and Zen are locked by policy to a local Squid proxy, with QUIC blocked. On laptop-intel, `squid-digest` adds a weekly digest, blocklist refresh and tamper checks
+- **Declarative Claude Code** (`home/modules/claude.nix`): settings, hooks, status line and MCP servers, with tokens from a per-device agenix secret
+- **Shared language servers**: Zed and Neovim run the same Nix-installed servers, including for PHP/Laravel, Django, htmx, TeX and Terraform. TeX Live is installed in full
+- **`dev-layout`**: new Rust crate that arranges a Zed and terminal layout. `SUPER + SHIFT + Z` opens nix-config and `SUPER + CTRL + Z` picks a project
+- **Workspace 1 dashboard** on laptop-intel, opened at login with the keybind cheatsheet and htop
+- **Session controls**: `SUPER + CTRL + L/S/Q` and `just lock`, `just sleep` and `just logout`. Sleep refuses to suspend if the lock screen does not appear
+- **Claws Mail** on workspace 6, with accounts set up in the application
+- **Public Wi-Fi profile** (`modules/network/wifi-profiles.nix`) with its passphrase in agenix and a random MAC address; `just wifi` picks a saved profile
+- **Network toolkit** on every host (`modules/software/networking.nix`): DNS, path, HTTP, packet capture and load-testing tools
+- **Development tools**: fnm (replacing NVM), PHP, Composer, MariaDB, Terraform, OpenTofu, AWS CLI, Stripe CLI, opengrep, cosign, pandoc, mkcert and others
+- **AWS configuration from agenix**: `~/.aws/config` links to a decrypted secret, so new profiles are added by editing the secret
+- **Design fonts**: Inter, Montserrat and Poppins. Web fonts are hidden from fontconfig because XeLaTeX cannot embed them
+- **Encryption and filesystem modules on laptop-intel**: LUKS with TPM2 unlock and password fallback, btrfs scrub and snapshots, and zram swap
+- **`--boot` for `just rebuild` and `just rebuild-host`**, which applies the configuration at the next boot
+
+**Changed**
+- **Hyprland configuration in Lua**: the `.conf` files became numbered Lua modules for Hyprland 0.56, which had been ignoring them
+- **Workspace map and keybinds** (breaking): development on 2-5, mail on 6, browsers on 7, with application launchers, arrow-key navigation and `SUPER + /` for help
+- **Zen is the default browser**, replacing LibreWolf, with Brave Search and Startpage as the search engines
+- **Rust toolchain through rustup** (breaking): run `rustup default stable && rustup component add rust-analyzer` after the first rebuild
+- **Neovim formatting and keys** (breaking): conform formats on save. Format moved to `<leader>cf` and the diagnostics float to `<leader>ld`
+- **Mullvad exits in the UK** (breaking): rotation picks a two-hop route and `just vpn-rotate` needs no arguments. `wireguard-helper set-exit` and `just vpn-set-exit` are gone; `just vpn-kill` is new
+- **Mullvad VPN and its kill switch off on laptop-intel** (breaking) until the subscription is renewed, because a dead tunnel broke all DNS lookups
+- **Malware boot scan and real-time monitoring off on laptop-intel** (breaking): the boot scan could hold up the login screen
+- **Generation clean-up** keeps the three newest generations and removes others after 90 days
+- **No default Git identity** (breaking): repositories outside the per-directory includes need their own `git config`
+- **framework and devtower aligned with laptop-intel**: LUKS with TPM2, btrfs, zram and matching secret declarations
+- **Flake inputs updated**, most recently on 18/08/2026. Home Manager backs up conflicting files as `.hm-backup` instead of stopping the rebuild
+- **Google Drive mounts off** until rclone is configured
+
+**Removed**
+- **Firefox, Google Chrome and Chromium** (breaking); Zen, Brave, LibreWolf and Firefox Developer Edition remain
+
+**Fixed**
+- **Laptop suspended without locking**: hypridle never started, and hyprlock lacked the PAM service it needs to accept a password
+- **`just edit-secret` and `just rekey-secrets`**: agenix is installed and `agenix-helper` passes the dedicated key
+- **Rust tools**: `wireguard-helper` supports Mullvad's current relay API, `malware-scanner` finds ClamAV and its YARA rules, and `tpm-manage enrolled-devices` detects enrolled devices
+- **Neovim start-up**: a removed nvim-treesitter module stopped `init.lua` part-way, so most plugins and keymaps never loaded
+- **Desktop and shell**: the kitty theme is restored, deprecated Hyprland options are replaced, direnv loads in the development stage, and `~/.local/bin` and `~/.cargo/bin` are on PATH
 
 Version: 1.4.0 → 1.5.0
 
@@ -707,3 +857,5 @@ This project uses [Semantic Versioning](https://semver.org/):
 - **PATCH**: Bug fixes (backwards compatible)
 
 Pre-1.0 versions (0.x.x) indicate development phase where breaking changes may occur in minor versions.
+
+The repository and each Rust crate are versioned separately: the repository in `VERSION`, each crate in its `Cargo.toml` with its own `rust/<crate>/CHANGELOG.md`. Crates at 0.x follow Cargo's convention: 0.Y for breaking changes, 0.y.Z for everything compatible, features included. `just versions` lists them all.

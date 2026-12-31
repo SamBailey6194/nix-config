@@ -1,7 +1,7 @@
 # Version History
 
-**Last Updated**: 16/09/2026
-**Version**: 1.5.0
+**Last Updated**: 31/12/2026
+**Version**: 2.0.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -11,6 +11,7 @@
 ## Table of Contents
 
 - [Unreleased](#unreleased)
+- [2.0.0 - 31/12/2026](#200---31122026)
 - [1.5.0 - 16/09/2026](#150---16092026)
 - [1.4.0 - 22/02/2026](#140---22022026)
 - [1.3.1 - 22/02/2026](#131---22022026)
@@ -52,15 +53,102 @@
 
 ## [Unreleased]
 
-### Technical Changes
-- Scrapling MCP server (`scrapling`, `scrapling[ai]` 0.4.15) added to the shared inventory (`home/modules/mcp-servers.nix`, launcher kind `scrapling` in `home/modules/mcp-launch.py`), run through the wrapped uvx with `playwright==python3Packages.playwright.version`
-- `patchright` constraint in `pkgs/uv-manylinux.nix` moved 1.61.2 -> 1.63.0 to satisfy Scrapling's `patchright>=1.62.1` and match the 1.63.0 browser bundle revision for revision
-- Playwright MCP server (`playwright`, nixpkgs `playwright-mcp`) added to the shared inventory, launcher kind `playwright`
-- Shared MCP launcher removes every name set in `/run/agenix/claude-secrets` (read from the file) unless the server needs it, plus `TYPESAFE_API_KEY` explicitly
-- code-review-graph 2.3.9 (`pkgs/code-review-graph.nix`, pinned uvx wrapper) added to `environment.systemPackages` and the shared MCP inventory, launcher kind `code-review-graph` (`serve`, no `--repo`); the wrapper sets `CRG_HOME=$XDG_STATE_HOME/code-review-graph`
-- graphify 0.9.91 (`pkgs/graphify`, nixpkgs derivation bumped via `overridePythonAttrs` plus `mcp`/`starlette`/`watchdog`/`pypdf`/`markdownify`/`faster-whisper`/`yt-dlp`/`openai`/`tiktoken`, and `graphify/hooks.py` `_pinned_python` patched to prefer the profile interpreter) added to `environment.systemPackages`, the shared MCP inventory (launcher kind `graphify`, `graphify-mcp`) and `home/modules/agent-skills.nix`; `pkgs/graphify/patch-skill.py` replaces the skill's interpreter discovery with `/run/current-system/sw/bin/graphify-python` and fails the build if upstream changes those blocks
-- `config/claude/settings-base.json`: allow both code-graph servers, ask for `apply_refactor_tool`
-- `bun` added to `modules/software/development.nix`
+---
+
+## [2.0.0] - 31/12/2026
+
+### Summary
+Adds the devtower-intel host with laptop-intel as its thin client, a shared 50-workspace Hyprland map, local LLM serving, a shared MCP inventory, encrypted data drives, and hardened SSH, kernel and tailnet settings. Adds a nix-darwin host (`work-mac`), evaluated only. The repository and each Rust crate are now versioned separately. Entries describe the net change since 1.5.0.
+
+### Key Technical Changes
+
+#### Hosts and Boot
+| Change | Detail | Files |
+|--------|--------|-------|
+| devtower-intel | Devtower stages with an Intel and NVIDIA hardware module; disk identifiers kept in one file | `hosts/devtower-intel/`, `modules/hardware/intel-nvidia-desktop.nix` |
+| work-mac | nix-darwin configuration sharing the kitty, shell, Zed and Neovim modules; `just rebuild-mac`, `just check-mac` | `hosts/work-mac/`, `home/work-mac.nix`, `home/modules/kitty.nix` |
+| rEFInd | Upstream 0.14.2 binary packaged here; chain-loaded from systemd-boot, whose entry editor is off | `modules/boot/refind/`, `pkgs/refind/package.nix` |
+| `/tmp` on btrfs | `@tmp` subvolume, created automatically, emptied at boot and outside snapper's snapshots of `/` | `modules/filesystem/btrfs-tmp.nix` |
+| Generation clean-up | Newest five system and Home Manager generations, no age rule | `modules/core/nix-gc.nix` |
+
+#### Desktop
+| Change | Detail | Files |
+|--------|--------|-------|
+| Shared workspace map | Workspaces 1-50 keyed on every device; unassigned windows open from 51 | `config/hypr/60-keybinds.lua`, `config/hypr/70-windowrules.lua` |
+| Submaps | `SUPER + A` launches apps, `SUPER + G` goes to a workspace, `SUPER + .` moves a window | `config/hypr/60-keybinds.lua` |
+| Hyprland package | From nixpkgs instead of the flake input, whose glibc and Mesa mismatch aborted start-up | `modules/desktop/hyprland/default.nix` |
+| Yazi | File manager and file-chooser portal; udiskie replaces thunar-volman | `home/modules/file-manager.nix` |
+| Craft apps | Pinned AppImages with version and hash data in JSON, updated by `just update-craft` | `pkgs/craft-apps/`, `modules/software/craft-apps.nix` |
+| Mail and calendar | aerc with oama; khal with a sandboxed vdirsyncer service | `home/modules/aerc.nix`, `hosts/devtower-intel/calendar.nix` |
+
+#### Storage
+| Change | Detail | Files |
+|--------|--------|-------|
+| LUKS2 drives | `/home` unlocks in the initrd; a second drive holds size-capped Docker, VM, client and model subvolumes | `hosts/devtower-intel/disks.nix`, `hosts/devtower-intel/data-drives.nix` |
+| VeraCrypt pair | Data volume opened by cryptsetup; the mirror unlocks only for the nightly `data-mirror` job | `hosts/devtower-intel/data-pair.nix` |
+| Disk health | smartd on every NixOS host with desktop and terminal alerts | `modules/storage/disk-health.nix`, `scripts/disk-health.py` |
+| Client stores | `just deploy-client` with a weekly clean-up job | `hosts/devtower-intel/client-store.nix` |
+
+#### Network and Security
+| Change | Detail | Files |
+|--------|--------|-------|
+| WireGuard tunnels | Separate split tunnels for the phone, laptop and Mac; the Mac's stays off until its key is set | `modules/network/wireguard-home.nix`, `modules/network/wireguard-devtower.nix`, `hosts/devtower-intel/mac-tunnel.nix` |
+| SSH daemon | Keys only, no root login, fail2ban, per-interface firewall | `modules/security/ssh-daemon.nix` |
+| Tailnet allow-list | `networking.tailnetFirewall` opens extra ports; tailnet traffic to any port the NixOS firewall does not open is dropped. Not enforced under nftables | `modules/network/tailscale.nix` |
+| Host hardening | Kernel sysctls, AIDE, and vulnix and grype timers | `modules/security/kernel-hardening.nix`, `modules/security/aide.nix`, `modules/security/vuln-scan.nix` |
+| Download scanning | On-access ClamAV, quarantine, and bounded unpacking of files over ClamAV's 2 GiB limit | `modules/security/download-antivirus.nix`, `scripts/download-sorter.py` |
+| Secret recipients | A master key and an offline recovery key open every secret; selective rekeying | `secrets/secrets.nix`, `scripts/rekey-secrets.py` |
+
+#### AI Agents
+| Change | Detail | Files |
+|--------|--------|-------|
+| Shared MCP inventory | One list for Claude Code, Codex, Antigravity and OpenCode; most servers load only in projects that ask for them | `home/modules/mcp-servers.nix`, `home/modules/mcp-sync.py` |
+| MCP launcher | Removes every key in the agenix Claude secret, and the TypeSafe key, unless the server needs it | `home/modules/mcp-launch.py` |
+| Browser servers | Scrapling runs through the wrapped `uvx`; `playwright` is nixpkgs' `playwright-mcp`. Both use the Nix browser bundle | `home/modules/mcp-servers.nix` |
+| Code graph servers | code-review-graph is a pinned `uvx` wrapper with its state under `$XDG_STATE_HOME`; graphify follows nixpkgs' version with extra integrations and a patched skill | `pkgs/code-review-graph.nix`, `pkgs/graphify/` |
+| Claude Code permissions | Code graph servers allowed, `apply_refactor_tool` asks; force pushes ask and hook bypasses are blocked | `config/claude/settings-base.json`, `scripts/git-no-verify-guard.py` |
+| Local models | CUDA llama.cpp behind llama-swap on loopback, with pinned revisions, checksums and reviewed chat templates | `modules/software/local-llm.nix`, `modules/software/local-llm-models.nix`, `config/llm-templates/` |
+
+#### Development and Media
+| Change | Detail | Files |
+|--------|--------|-------|
+| Resource control | Shared slice for heavy jobs through `resource-run`; Nix builds at idle priority | `modules/core/resource-control.nix`, `modules/core/nix-settings.nix` |
+| Playwright and Patchright | `UV_CONSTRAINT` in the wrapped `uv` matches both to the Nix browsers; a temporary nixpkgs input supplies the 1.64 bundle | `pkgs/uv-manylinux.nix`, `flake.nix` |
+| CTranslate2 with CUDA | One build shared by meeting-notes and WhisperFlow | `pkgs/ctranslate2-cuda.nix`, `pkgs/whisperflow.nix` |
+| Meeting notes | Two-track desktop recording and a single-microphone room mode | `pkgs/meeting-notes/`, `modules/software/meeting-notes.nix` |
+| DDEV trust | Public mkcert CAs added to the system bundle, browser policies and the user NSS database | `modules/software/ddev-ca.nix`, `home/modules/ddev-ca.nix` |
+| Git | SHA-256 default object format; `git init-remote` matches the remote | `home/modules/git.nix`, `scripts/git-init-remote.sh` |
+
+#### Rust Workspace
+| Change | Detail | Files |
+|--------|--------|-------|
+| Per-crate versions | `[workspace.package]` no longer sets a version; Nix package names read each `Cargo.toml` | `rust/Cargo.toml`, `rust/nix/default.nix` |
+| Version checks | `just versions` lists them; `just check-versions` compares changelogs, lock files and headers | `scripts/versions.py`, `justfile` |
+| `malware-scanner` | yara-x engine, a namespace per rule file, a 30-second limit per evaluation and a `Suspicious` label for weak matches | `rust/malware-scanner/` |
+| Dev shell | No longer builds the workspace on entry; `CARGO_TARGET_DIR` sits outside the repository | `flake.nix` |
+
+### Breaking Changes
+| Change | Action |
+|--------|--------|
+| Workspace map and `SUPER + SHIFT + number` | Switches workspace instead of moving a window; use `SUPER + .`, then the number |
+| Password SSH login off (full stages) | Install a key on each host before rebuilding it |
+| Tailnet allow-list | List needed ports in `networking.tailnetFirewall.allowedTCPPorts`; Taildrop cannot receive |
+| Secrets recipients | Edit with the master or recovery key; a device key opens only that device's secrets |
+| LUKS recipes and `preLVM` | Pass a LUKS UUID, not a device name; delete `preLVM` settings |
+| `just add-server`, `agenix-helper add-server` | Known broken: follow the manual steps in `docs/SECRETS.md` |
+| SHA-256 Git repositories | Use `git init-remote` for repositories with a remote |
+| Affinity, Obsidian, Discord, Thunar, Claws Mail and `home/modules/cloud.nix` removed | Move data out first; drop any import of the module |
+| Global PipeWire JACK option dropped | Start JACK applications with `pw-jack` |
+
+### Migration Notes
+1. Check that each host has a working SSH key, then apply with `just rebuild --boot` and reboot, so that `/tmp` moves cleanly to `@tmp`.
+2. On devtower-intel, create the `@llm-models` subvolume once by hand (`docs/LOCAL-LLM.md`); the model services will not start without it. Then follow the first rebuild checklist in `docs/SECURITY-HARDENING.md`.
+3. Create a CA with `just ddev-ca` on each machine that runs DDEV, commit the public certificate and rebuild.
+4. Back up LUKS headers with `just luks-backup-usb` and test them with `just luks-header-verify`.
+5. Projects that use `uv run`, `uv sync` or `uv lock` need their own Playwright pin; `just check-playwright` reports it.
+6. Run `just check-versions` after changing any version.
+
+Version: 1.5.0 → 2.0.0
 
 ---
 
@@ -1047,3 +1135,5 @@ This project uses [Semantic Versioning](https://semver.org/):
 - **PATCH**: Bug fixes (backwards compatible)
 
 Pre-1.0 versions (0.x.x) indicate development phase where breaking changes may occur in minor versions.
+
+The repository and each Rust crate are versioned separately: the repository in `VERSION`, each crate in its `Cargo.toml` with its own `rust/<crate>/CHANGELOG.md`. Crates at 0.x follow Cargo's convention: 0.Y for breaking changes, 0.y.Z for everything compatible, features included. `just versions` lists them all.

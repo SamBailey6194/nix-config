@@ -740,6 +740,14 @@ dev:
 # revisions (the nixpkgs-playwright-1-64 flake input) can be dropped. Reading
 # patchright's revisions fetches its wheel from PyPI once, into uv's cache.
 
+# List the repository's and every Rust crate's version, with commits since each
+versions:
+    @python3 scripts/versions.py
+
+# Fail when a version disagrees with its changelog, Cargo.lock or document header
+check-versions:
+    @python3 scripts/versions.py --check
+
 # Report which Python playwright release matches the nixpkgs browser bundle
 check-playwright:
     #!/usr/bin/env bash

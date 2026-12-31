@@ -1,7 +1,7 @@
 # CLAUDE.md
 
-**Last Updated**: 25/09/2026
-**Version**: 1.5.0
+**Last Updated**: 31/12/2026
+**Version**: 2.0.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -10,6 +10,27 @@
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 Read `AGENTS.md` for the shared Nix source policy and TypeSafe/Jev skill setup.
+
+## Versioning: required for every change
+
+Every change to this repository gets a version bump and a changelog entry in
+the same commit, however small: configuration, documentation, dependency and
+lock file updates, and secrets included. Related changes going into one commit
+share one bump. Do not leave notes under `[Unreleased]` when committing.
+
+1. Repository, always: bump `VERSION`. MAJOR if someone has to act or loses
+   something, MINOR for a new feature, PATCH for anything else.
+2. Add the new version, dated, to `CHANGELOG.md` (section and contents entry),
+   and set the same version in the headers of `CHANGELOG.md`,
+   `VERSION-HISTORY.md`, `RELEASES.md`, `README.md` and `.claude/CLAUDE.md`.
+   MAJOR and MINOR versions also get a section in `VERSION-HISTORY.md` and
+   `RELEASES.md`.
+3. Rust crate changed: also bump that crate and its own changelog, following
+   `rust/README.md#versioning`. Do not bump crates that did not change.
+4. Run `just check-versions` before committing. It must pass.
+
+The repository is public: keep addresses, serials, email addresses, client
+names and secrets out of changelogs.
 
 ## Purpose
 
@@ -329,4 +350,5 @@ See `docs/SECRETS.md` for the complete guide.
 - **Security hardening**: `docs/SECURITY-HARDENING.md` - hardened sshd + fail2ban, kernel sysctls, tailnet allow-list, AIDE (`just aide-check`), vulnix/grype scans (`just vuln-scan`), malware boot scan/monitor, gocryptfs vaults, LUKS header backups on the KEYS stick (`just luks-backup-usb`, `just luks-header-verify`), opencode/llama-swap timeouts; plus the first-rebuild checklist for devtower-intel
 - **Rust Tools**: `rust/README.md` - Rust tooling overview
 - **Phase 2 Summary**: `docs/archive/PHASE-2-IMPLEMENTATION-SUMMARY.md` - What was implemented
+- **Versions**: repository in `VERSION` (+ `CHANGELOG.md`, `VERSION-HISTORY.md`, `RELEASES.md`); each Rust crate in its own `Cargo.toml` + `rust/<crate>/CHANGELOG.md`. `just versions` lists them, `just check-versions` catches drift (`rust/README.md#versioning`)
 - **Task Automation**: `justfile` - All available commands (`just --list`)

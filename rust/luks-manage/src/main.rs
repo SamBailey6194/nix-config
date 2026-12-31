@@ -7,7 +7,7 @@ use std::process::{Command, Stdio};
 
 /// LUKS encryption management CLI
 #[derive(Parser)]
-#[command(name = "luks-manage")]
+#[command(name = "luks-manage", version)]
 #[command(about = "Manage LUKS encrypted devices with TPM2 support", long_about = None)]
 struct Cli {
     #[command(subcommand)]

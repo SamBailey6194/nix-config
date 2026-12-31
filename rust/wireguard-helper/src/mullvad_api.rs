@@ -106,7 +106,7 @@ impl MullvadApi {
             .https_only(true)
             .timeout(std::time::Duration::from_secs(30))
             .min_tls_version(reqwest::tls::Version::TLS_1_2)
-            .user_agent("wireguard-helper/0.1.0")
+            .user_agent(concat!("wireguard-helper/", env!("CARGO_PKG_VERSION")))
             .build()
             .context("Failed to create HTTP client")?;
 

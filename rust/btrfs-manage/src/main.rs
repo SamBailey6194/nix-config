@@ -7,7 +7,7 @@ use std::process::Command;
 
 /// BTRFS filesystem management CLI
 #[derive(Parser)]
-#[command(name = "btrfs-manage")]
+#[command(name = "btrfs-manage", version)]
 #[command(about = "Manage BTRFS filesystems and snapshots", long_about = None)]
 struct Cli {
     #[command(subcommand)]

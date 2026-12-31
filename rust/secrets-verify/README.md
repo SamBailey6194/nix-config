@@ -1,7 +1,7 @@
 # secrets-verify
 
-**Last Updated**: 29/01/2026
-**Version**: 0.7.0
+**Last Updated**: 31/12/2026
+**Version**: 0.2.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London

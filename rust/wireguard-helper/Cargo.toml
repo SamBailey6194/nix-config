@@ -1,8 +1,9 @@
 [package]
 name = "wireguard-helper"
-version = "0.1.0"
-edition = "2021"
-authors = ["Sam Bailey <sam@syntek.studio>"]
+version = "0.1.1"
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
 description = "Mullvad WireGuard VPN management tool with multi-hop routing and automatic rotation"
 
 [lib]

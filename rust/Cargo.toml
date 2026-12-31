@@ -17,8 +17,9 @@ exclude = [
 ]
 resolver = "2"
 
+# No shared version: each crate sets its own and has a CHANGELOG.md
+# (`just versions` lists them, `just check-versions` catches drift).
 [workspace.package]
-version = "0.1.0"
 edition = "2021"
 authors = ["Sam Bailey <sam.bailey@sambailey.dev>"]
 license = "MIT"
