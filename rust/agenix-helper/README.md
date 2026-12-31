@@ -1,7 +1,7 @@
 # agenix-helper
 
 **Last Updated**: 31/12/2026
-**Version**: 0.1.1
+**Version**: 0.1.2
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -92,7 +92,7 @@ Each device gets its own GitHub SSH key for convenience:
 # Keys are automatically deployed by agenix
 ~/.ssh/github-personal  (device-specific, no passphrase)
 ~/.ssh/github-syntek    (device-specific, no passphrase)
-~/.ssh/github-missionalgen  (device-specific, no passphrase)
+~/.ssh/github-premier   (device-specific, no passphrase)
 ```
 
 **Benefits:**

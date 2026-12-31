@@ -79,12 +79,6 @@ in
   # "github-ssh-syntek-devtower.age".publicKeys = allUsers ++ [ devtower ];
   "github-ssh-syntek-devtower-intel.age".publicKeys = devtowerIntelKeys;
 
-  # Missional Gen GitHub (sam-missional-gen)
-  "github-ssh-missionalgen-laptop-intel.age".publicKeys = laptopIntelKeys;
-  # "github-ssh-missionalgen-framework.age".publicKeys = allUsers ++ [ framework ];
-  # "github-ssh-missionalgen-devtower.age".publicKeys = allUsers ++ [ devtower ];
-  "github-ssh-missionalgen-devtower-intel.age".publicKeys = devtowerIntelKeys;
-
   # Premier GitHub (Sam-Premier)
   # Laptop key not created yet: restore this line (and the declaration in
   # modules/core/secrets-laptop.nix) when encrypting it.

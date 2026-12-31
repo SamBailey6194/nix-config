@@ -1,7 +1,7 @@
 # Version History
 
 **Last Updated**: 31/12/2026
-**Version**: 2.0.0
+**Version**: 3.0.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -11,6 +11,7 @@
 ## Table of Contents
 
 - [Unreleased](#unreleased)
+- [3.0.0 - 31/12/2026](#300---31122026)
 - [2.0.0 - 31/12/2026](#200---31122026)
 - [1.5.0 - 16/09/2026](#150---16092026)
 - [1.4.0 - 22/02/2026](#140---22022026)
@@ -52,6 +53,26 @@
 ---
 
 ## [Unreleased]
+
+---
+
+## [3.0.0] - 31/12/2026
+
+### Summary
+Removes one of the four GitHub accounts from the SSH, Git and agenix configuration of every device.
+
+### Key Technical Changes
+
+| Change | Detail | Files |
+|--------|--------|-------|
+| Secrets | Two encrypted keys deleted, with their recipients and declarations | `secrets/secrets.nix`, `modules/core/secrets-laptop.nix`, `modules/core/secrets-desktop.nix`, `hosts/devtower-intel/secrets.nix` |
+| SSH | Account entry removed, and the `aliases` option that only it used | `modules/core/ssh-config.nix` |
+| Git | Identity file, `includeIf` rules and `~/Repos` folder removed | `home/modules/git-accounts.nix`, `home/stages/base.nix` |
+| `secrets-verify` 0.3.0 | Checks three accounts instead of four | `rust/secrets-verify/src/main.rs` |
+
+### Breaking Changes
+- Clones that use the removed SSH host names can no longer fetch or push
+- The deleted keys remain in Git history in encrypted form. Revoke their public halves on GitHub
 
 ---
 

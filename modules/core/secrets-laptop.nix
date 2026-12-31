@@ -39,14 +39,6 @@ in
       mode = "0600";
     };
 
-    github-ssh-missionalgen = {
-      file = ../../secrets/github-ssh-missionalgen-${hostname}.age;
-      path = "/home/${username}/.ssh/github-${hostname}-missionalgen";
-      owner = username;
-      group = "users";
-      mode = "0600";
-    };
-
     # No laptop Premier key yet (secrets/github-ssh-premier-<host>.age is
     # missing, which fails evaluation). Restore with its secrets.nix entry.
     # github-ssh-premier = {

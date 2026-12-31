@@ -4,6 +4,13 @@ Versions follow Cargo's SemVer for 0.x: 0.Y is breaking, 0.y.Z is compatible.
 
 ## [Unreleased]
 
+## [0.1.2] - 31/12/2026
+
+### Changed
+
+- The README lists the GitHub accounts now in use. Commands and output are
+  unchanged.
+
 ## [0.1.1] - 31/12/2026
 
 ### Changed

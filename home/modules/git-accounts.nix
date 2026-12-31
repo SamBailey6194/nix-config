@@ -1,6 +1,6 @@
 { ... }:
 
-# Multi-account Git: personal, syntek, missional-gen and premier, chosen by
+# Multi-account Git: personal, syntek and premier, chosen by
 # directory. The shared settings are in git.nix.
 {
   programs.git.settings = {
@@ -8,7 +8,7 @@
     # conditional includes (includeIf) below. This prevents the default
     # from overriding the includes, since Home Manager renders [user]
     # alphabetically after [includeIf] in the generated config.
-    # Repos outside ~/Repos/{personal,syntek,missional-gen,premier}/ will require
+    # Repos outside ~/Repos/{personal,syntek,premier}/ will require
     # explicit git config before committing, preventing accidental identity leaks.
 
     # Conditional includes for multi-account support
@@ -50,14 +50,6 @@
       path = "~/.gitconfig-syntek";
     };
 
-    # Missional Gen repos
-    includeIf."gitdir:~/Repos/missional-gen/" = {
-      path = "~/.gitconfig-missional-gen";
-    };
-    includeIf."gitdir:/mnt/archive/OldRepos/missional-gen/" = {
-      path = "~/.gitconfig-missional-gen";
-    };
-
     # Premier repos
     includeIf."gitdir:~/Repos/premier/" = {
       path = "~/.gitconfig-premier";
@@ -82,15 +74,6 @@
         email = sam.bailey@syntekstudio.com
 
     [url "git@github-syntek:"]
-        insteadOf = git@github.com:
-  '';
-
-  home.file.".gitconfig-missional-gen".text = ''
-    [user]
-        name = sam-missional-gen
-        email = sam@missionalgen.co.uk
-
-    [url "git@github-missionalgen:"]
         insteadOf = git@github.com:
   '';
 

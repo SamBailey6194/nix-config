@@ -27,14 +27,6 @@
       mode = "0600";
     };
 
-    github-ssh-missionalgen = {
-      file = ../../secrets/github-ssh-missionalgen.age;
-      path = "/home/${config.users.users.sam-laptop.name or config.users.users.sam-framework.name or config.users.users.sam-desktop.name}/.ssh/github-missionalgen";
-      owner = config.users.users.sam-laptop.name or config.users.users.sam-framework.name or config.users.users.sam-desktop.name;
-      group = "users";
-      mode = "0600";
-    };
-
     # Future Wireguard keys will be added here in Phase 12
   };
 

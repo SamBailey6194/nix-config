@@ -1,7 +1,7 @@
 # Release Notes
 
 **Last Updated**: 31/12/2026
-**Version**: 2.0.0
+**Version**: 3.0.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -16,6 +16,19 @@
 ---
 
 ## Latest Release
+
+### Version 3.0.0 - 31 December 2026
+
+#### What's New
+A GitHub account that is no longer used has been removed from every computer, along with its keys. Your other three accounts work as before.
+
+#### What You Need To Do
+- Rebuild each computer to remove the old keys from it
+- Delete the old keys from that account's settings on GitHub
+
+---
+
+## Previous Releases
 
 ### Version 2.0.0 - 31 December 2026
 
@@ -64,8 +77,6 @@ Your Keychron keyboards and mice work from the moment the computer starts, inclu
 A setup for a work Mac is written, but it has not been tried on a real one yet.
 
 ---
-
-## Previous Releases
 
 ### Version 1.5.0 - 16 September 2026
 

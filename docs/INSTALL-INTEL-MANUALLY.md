@@ -393,7 +393,7 @@ The full stage (`.#devtower-intel`) declares these agenix secrets in
 
 | Secret | Decrypted to |
 |---|---|
-| `github-ssh-personal`, `-syntek`, `-missionalgen`, `-premier` | `~/.ssh/github-devtower-intel-<account>` |
+| `github-ssh-personal`, `-syntek`, `-premier` | `~/.ssh/github-devtower-intel-<account>` |
 | `claude-secrets` (monitor token, Context7 + ElevenLabs keys) | `/run/agenix/claude-secrets` |
 | `typesafe-api-key` (TypeSafe/Jev key, after provisioning) | `/run/agenix/typesafe-api-key` |
 | `server-valheim-key`, `-passphrase` (once created, [SECRETS.md](SECRETS.md#server-login-keys-devtower-intel)) | `~/.ssh/server-valheim-devtower-intel-key`, `/run/agenix/server-valheim-passphrase` |
@@ -481,7 +481,6 @@ ls -ld ~/.ssh                          # drwx------ sam-desktop users
 ls -l ~/.ssh/github-devtower-intel-* ~/.aws/config ~/.aws/credentials
 ssh -T github-personal                 # Hi SamBailey6194!
 ssh -T github-syntek                   # Hi Syntek-Studio!
-ssh -T github-missionalgen             # Hi sam-missional-gen!
 ssh -T github-premier                  # Hi Sam-Premier!
 git pull --autostash                   # no GIT_SSH_COMMAND needed any more
 ```

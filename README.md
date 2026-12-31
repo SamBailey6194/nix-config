@@ -1,7 +1,7 @@
 # NixOS Configuration
 
 **Last Updated**: 31/12/2026
-**Version**: 2.0.0
+**Version**: 3.0.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London

@@ -502,17 +502,13 @@ ssh-keygen -t ed25519 -C "$HOSTNAME@github-personal" -f /tmp/github-personal-$HO
 # Syntek GitHub account (syntek-studio)
 ssh-keygen -t ed25519 -C "$HOSTNAME@github-syntek" -f /tmp/github-syntek-$HOSTNAME -N ""
 
-# Missional Gen GitHub account (sam-missional-gen)
-ssh-keygen -t ed25519 -C "$HOSTNAME@github-missionalgen" -f /tmp/github-missionalgen-$HOSTNAME -N ""
-
 # Premier GitHub account (Sam-Premier)
 ssh-keygen -t ed25519 -C "$HOSTNAME@github-premier" -f /tmp/github-premier-$HOSTNAME -N ""
 ```
 
-This creates 8 files in `/tmp/`:
+This creates 6 files in `/tmp/`:
 - `github-personal-$HOSTNAME`, `github-personal-$HOSTNAME.pub`
 - `github-syntek-$HOSTNAME`, `github-syntek-$HOSTNAME.pub`
-- `github-missionalgen-$HOSTNAME`, `github-missionalgen-$HOSTNAME.pub`
 - `github-premier-$HOSTNAME`, `github-premier-$HOSTNAME.pub`
 
 **Why per-device keys?**
@@ -544,11 +540,6 @@ agenix-helper edit github-ssh-personal-$HOSTNAME
 # Encrypt syntek GitHub SSH key
 agenix-helper edit github-ssh-syntek-$HOSTNAME
 # Paste contents of /tmp/github-syntek-$HOSTNAME (private key)
-# Save and exit
-
-# Encrypt missionalgen GitHub SSH key
-agenix-helper edit github-ssh-missionalgen-$HOSTNAME
-# Paste contents of /tmp/github-missionalgen-$HOSTNAME (private key)
 # Save and exit
 
 # Encrypt premier GitHub SSH key
@@ -586,15 +577,6 @@ Add the **public keys** (`.pub` files) to your GitHub accounts:
 5. Key: Paste contents of `/tmp/github-syntek-$HOSTNAME.pub`
 6. Click "Add SSH key"
 
-#### Missional Gen Account (sam-missional-gen)
-
-1. Switch to sam-missional-gen account
-2. Go to: https://github.com/settings/keys
-3. Click "New SSH key"
-4. Title: `laptop-intel` (or current hostname)
-5. Key: Paste contents of `/tmp/github-missionalgen-$HOSTNAME.pub`
-6. Click "Add SSH key"
-
 #### Premier Account (Sam-Premier)
 
 1. Switch to Sam-Premier account
@@ -613,7 +595,6 @@ Edit `secrets/secrets.nix` and add entries for your new encrypted secrets:
   # GitHub SSH Keys (Per-Device, NO Passphrases)
   "github-ssh-personal-laptop-intel.age".publicKeys = allUsers ++ [ laptop-intel ];
   "github-ssh-syntek-laptop-intel.age".publicKeys = allUsers ++ [ laptop-intel ];
-  "github-ssh-missionalgen-laptop-intel.age".publicKeys = allUsers ++ [ laptop-intel ];
   "github-ssh-premier-laptop-intel.age".publicKeys = allUsers ++ [ laptop-intel ];
 }
 ```
@@ -624,7 +605,6 @@ Edit `secrets/secrets.nix` and add entries for your new encrypted secrets:
 # Delete unencrypted private keys from /tmp
 rm /tmp/github-personal-$HOSTNAME
 rm /tmp/github-syntek-$HOSTNAME
-rm /tmp/github-missionalgen-$HOSTNAME
 rm /tmp/github-premier-$HOSTNAME
 ```
 
@@ -665,7 +645,7 @@ github-ssh-<account>-<device>.age
 Examples:
 - github-ssh-personal-laptop-intel.age
 - github-ssh-syntek-framework.age
-- github-ssh-missionalgen-devtower.age
+- github-ssh-premier-devtower.age
 ```
 
 Deployed to: `~/.ssh/github-<host>-<account>`
@@ -922,10 +902,10 @@ Host github-personal
   IdentityFile ~/.ssh/github-laptop-intel-personal
   IdentitiesOnly yes
 
-Host github-missionalgen github-mg
+Host github-syntek
   HostName github.com
   User git
-  IdentityFile ~/.ssh/github-laptop-intel-missionalgen
+  IdentityFile ~/.ssh/github-laptop-intel-syntek
   IdentitiesOnly yes
 ```
 

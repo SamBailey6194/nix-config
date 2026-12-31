@@ -1,7 +1,7 @@
 # Changelog
 
 **Last Updated**: 31/12/2026
-**Version**: 2.0.0
+**Version**: 3.0.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -11,6 +11,7 @@
 ## Table of Contents
 
 - [Unreleased](#unreleased)
+- [3.0.0 - 31/12/2026](#300---31122026)
 - [2.0.0 - 31/12/2026](#200---31122026)
 - [1.5.0 - 16/09/2026](#150---16092026)
 - [1.4.0 - 22/02/2026](#140---22022026)
@@ -47,6 +48,25 @@
 ---
 
 ## [Unreleased]
+
+---
+
+## [3.0.0] - 31/12/2026
+
+One of the four GitHub accounts is no longer used, so its SSH keys and Git identity are gone from every device.
+
+### Breaking changes
+- **GitHub account removed**: its SSH host names no longer exist and its repository folder no longer sets a Git identity. Clones that still use them cannot fetch or push until their remote is changed. The personal, syntek and premier accounts are unaffected
+
+### Removed
+- The account's encrypted SSH keys for laptop-intel and devtower-intel, with their agenix declarations
+- Its SSH host entries, including the short alias kept for older clones
+- Its Git identity file, directory rules and `~/Repos` folder
+- Its steps in `docs/SECRETS.md` and `docs/INSTALL-INTEL-MANUALLY.md`
+
+### Changed
+- **`secrets-verify` 0.3.0** checks the three remaining GitHub accounts
+- **`agenix-helper` 0.1.2** lists the current accounts in its README
 
 ---
 

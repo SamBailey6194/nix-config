@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 **Last Updated**: 31/12/2026
-**Version**: 2.0.0
+**Version**: 3.0.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -221,7 +221,6 @@ Directory-based conditional includes auto-switch GitHub accounts:
 |-----------|---------|----------|
 | `~/Repos/personal/` | SamBailey6194 | github-personal |
 | `~/Repos/syntek/` | syntek-studio | github-syntek |
-| `~/Repos/missional-gen/` | sam-missional-gen | github-missionalgen |
 | `~/Repos/premier/` | Sam-Premier | github-premier |
 
 Verify with: `git config user.email` in each directory. `work-mac` is the exception: Premier only, for every repo.

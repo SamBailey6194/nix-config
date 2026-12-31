@@ -1,7 +1,7 @@
 # secrets-verify
 
 **Last Updated**: 31/12/2026
-**Version**: 0.2.0
+**Version**: 0.3.0
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -41,12 +41,12 @@ secrets-verify --secrets-dir /custom/path
 GitHub SSH Keys:
   ✅ github-personal (600)
   ✅ github-syntek (600)
-  ✅ github-missionalgen (600)
+  ✅ github-premier (600)
 
 Testing GitHub SSH Connections:
   Testing github-personal... ✅ Success
   Testing github-syntek... ✅ Success
-  Testing github-missionalgen... ✅ Success
+  Testing github-premier... ✅ Success
 
 ✅ All critical secrets verified successfully!
 ```

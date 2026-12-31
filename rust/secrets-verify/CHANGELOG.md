@@ -4,6 +4,14 @@ Versions follow Cargo's SemVer for 0.x: 0.Y is breaking, 0.y.Z is compatible.
 
 ## [Unreleased]
 
+## [0.3.0] - 31/12/2026
+
+### Removed
+
+- **Breaking:** one GitHub account is no longer checked or tested, because its
+  keys were removed from the repository. Three remain: personal, syntek and
+  premier.
+
 ## [0.2.0] - 31/12/2026
 
 ### Added

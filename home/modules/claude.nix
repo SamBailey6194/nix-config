@@ -182,7 +182,7 @@ let
     #   /auto-mode-setup --wizard posture=mixed scope=all depth=both --propose
     #
     # posture=mixed reflects this home directory holding personal
-    # (SamBailey6194), syntek work, and missional-gen repos side by side.
+    # (SamBailey6194), syntek work, and premier repos side by side.
     # The propose step writes a proposal JSON to a temp file and shows it;
     # copy its `autoMode` object into the attribute below and rebuild. Do
     # NOT run the second (`--expect-sha256 ... --apply-file ...`) phase — it
