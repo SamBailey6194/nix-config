@@ -1,4 +1,8 @@
-{ lib, python3Packages, fetchurl, qt6, ffmpeg, wl-clipboard, wtype, xclip, xdotool }:
+{ lib, python3Packages, fetchurl, qt6, ffmpeg, wl-clipboard, wtype, xclip, xdotool
+, addDriverRunpath
+  # true: python3Packages has a CUDA CTranslate2 (ctranslate2-cuda.nix)
+, cudaSupport ? false
+}:
 
 python3Packages.buildPythonApplication {
   pname = "whisperflow";
@@ -26,6 +30,9 @@ python3Packages.buildPythonApplication {
   '';
   makeWrapperArgs = [
     "--prefix" "PATH" ":" (lib.makeBinPath [ ffmpeg wl-clipboard wtype xclip xdotool ])
+  ] ++ lib.optionals cudaSupport [
+    # libcuda.so comes from the running NVIDIA driver, not the store.
+    "--suffix" "LD_LIBRARY_PATH" ":" "${addDriverRunpath.driverLink}/lib"
   ];
 
   # Upstream assumes a mutable checkout with run.sh and a venv. Installed

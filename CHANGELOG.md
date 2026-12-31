@@ -73,6 +73,7 @@
 - **Affinity apps** (Designer, Photo, Publisher): the `affinity-nix` flake input and overlay, the packages on every creative and full stage, devtower-intel's Wine drive-letter link (`davinciDriveLetter`), the `SUPER + D/P/B` keybinds and the DavinciProj `g a` key in Yazi. Unused, and the 28/12 affinity-nix revision no longer built (its winetricks cache fetches a `NetFx64.exe` Microsoft has taken down)
 
 ### Fixed
+- **WhisperFlow on the GPU** (devtower-intel): it used nixpkgs' CPU-only CTranslate2, so CUDA failed with a notification at every start. It now shares meeting-notes' CUDA build (`pkgs/ctranslate2-cuda.nix`)
 - **WhisperFlow dictation**: the overlay no longer opens on an overflow workspace and takes focus from the app being dictated into, and text is pasted with `Shift+Insert`, which also works in terminals (Zed, Kitty)
 - **Malware scanner false alarms**: low-confidence matches are logged as `Suspicious` and counted apart from threats. Ransom words in documentation and obfuscation strings in large built JavaScript bundles are now suspicious only, so source code unpacked in `/tmp` during a boot scan raises fewer alerts (`docs/SECURITY-HARDENING.md`)
 - **Shared MCP launcher**: every key in `/run/agenix/claude-secrets` is now removed unless the server needs it; `TYPESAFE_API_KEY` (and any unlisted key) previously reached every shared server

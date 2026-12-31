@@ -80,11 +80,13 @@ need smaller models, batches, reduced precision, or fewer concurrent GPU jobs.
 No GPU watchdog or whole-session termination is configured.
 
 The standard nixpkgs WhisperX package here is CPU-only. Its wrapper defaults
-to `--device cpu --compute_type int8 --batch_size 4`. WhisperFlow uses the
-standard faster-whisper CPU package and can fall back to CPU; choose CPU in
-its settings if preserving a configuration from Ubuntu. CUDA acceleration
-requires a separately configured CUDA-enabled Python package set; an Ubuntu
-venv and its pip NVIDIA libraries are not reused. Models are downloaded on
+to `--device cpu --compute_type int8 --batch_size 4`. WhisperFlow runs
+on the GPU where `software.meetingNotes.cudaCapabilities` is set
+(devtower-intel), sharing that CUDA CTranslate2 (`pkgs/ctranslate2-cuda.nix`),
+and on the CPU elsewhere. It holds its model in VRAM while it is open. If the
+GPU cannot load it, for example with VRAM full of a local LLM, it says so in a
+notification and falls back to CPU. An Ubuntu venv and its pip NVIDIA libraries
+are not reused. Models are downloaded on
 first use; diarisation may also require Hugging Face credentials/access.
 
 WhisperFlow includes evdev and Wayland clipboard/paste tools. Configured

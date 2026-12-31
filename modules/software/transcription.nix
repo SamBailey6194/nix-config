@@ -1,7 +1,17 @@
 { config, lib, pkgs, ... }:
 
 let
-  whisperflow = pkgs.callPackage ../../pkgs/whisperflow.nix { };
+  # On the GPU where meeting-notes already compiles CTranslate2 for it (the same
+  # build is reused); elsewhere nixpkgs' cached CPU-only one.
+  cudaCapabilities = lib.optionals config.software.meetingNotes.enable
+    config.software.meetingNotes.cudaCapabilities;
+  whisperflow = pkgs.callPackage ../../pkgs/whisperflow.nix (
+    lib.optionalAttrs (cudaCapabilities != [ ]) {
+      cudaSupport = true;
+      python3Packages =
+        (import ../../pkgs/ctranslate2-cuda.nix { inherit lib pkgs cudaCapabilities; }).python.pkgs;
+    }
+  );
   contained = name: executable: pkgs.writeShellScriptBin name ''
     exec /run/current-system/sw/bin/resource-run ${executable} "$@"
   '';

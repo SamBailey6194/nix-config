@@ -14,38 +14,14 @@
 #                  torchaudio and every Torch dependant into rebuilds that break
 #                  on most nixpkgs updates.
 #
-# CUDA architectures are per package, as in modules/software/local-llm.nix:
-# only this CTranslate2's view of the CUDA package set changes, so nvcc,
-# cudart, cuBLAS and cuDNN stay the cached default derivations.
+# The CUDA CTranslate2 is shared with WhisperFlow: ../ctranslate2-cuda.nix.
 #
 # An empty `cudaCapabilities` (laptop-intel) builds nothing: faster-whisper
 # uses nixpkgs' CPU CTranslate2 from the binary cache, in INT8.
 
 let
-  dropDot = lib.replaceStrings [ "." ] [ "" ];
-  # SASS for each listed GPU, plus PTX for the newest so a later card can JIT it
-  gencode =
-    map (c: "-gencode=arch=compute_${dropDot c},code=sm_${dropDot c}") cudaCapabilities
-    ++ [ "-gencode=arch=compute_${dropDot (lib.last cudaCapabilities)},code=compute_${dropDot (lib.last cudaCapabilities)}" ];
-
-  cudaPackages = pkgs.cudaPackages.overrideScope (
-    _: prev: {
-      flags = prev.flags // { inherit gencode; };
-    }
-  );
-
-  ctranslate2-cpp = pkgs.ctranslate2.override {
-    withCUDA = true;
-    withCuDNN = true;
-    inherit cudaPackages;
-  };
-
-  python = pkgs.python3.override {
-    self = python;
-    packageOverrides = _: super: {
-      ctranslate2 = super.ctranslate2.override { inherit ctranslate2-cpp; };
-    };
-  };
+  cuda = import ../ctranslate2-cuda.nix { inherit lib pkgs cudaCapabilities; };
+  inherit (cuda) python ctranslate2-cpp;
 
   withCuda = cudaCapabilities != [ ];
   asrPython = (if withCuda then python else pkgs.python3).withPackages (ps: [ ps.faster-whisper ]);
