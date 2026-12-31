@@ -222,6 +222,10 @@ M.workspaceAssignments = {
     -- in 70-windowrules.lua.
     assign("popup-file-picker", { class = "^(termfilechooser)$" }, "unset"),
     assign("popup-ripdrag", { class = "^(it\\.catboy\\.ripdrag)$" }, "unset"),
+    -- WhisperFlow's recording overlay. Only the overlay has this bare title;
+    -- its settings and history windows are "Whisper Flow - ...".
+    assign("popup-whisperflow",
+        { class = "^(whisper-flow)$", title = "^(Whisper Flow)$" }, "unset"),
 }
 
 -- ── Number keys ───────────────────────────────────────────────────────

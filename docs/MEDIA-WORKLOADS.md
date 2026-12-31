@@ -99,6 +99,10 @@ it at build time. If an upstream update changes that text the build fails and
 lists the strings to fix. The dictation language is separate: **Language** in
 its settings (devtower-intel is seeded with English).
 
+Text is pasted into the focused window with `Shift+Insert`, because `Ctrl+V` is
+not paste in a terminal. Each dictation replaces both the clipboard and the
+primary selection. **History** in the tray menu keeps text that missed its target.
+
 For local evaluation/builds, prepare a small snapshot including untracked source:
 
 ```sh

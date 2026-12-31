@@ -37,6 +37,20 @@ python3Packages.buildPythonApplication {
       --replace-fail 'Comment=Sprache-zu-Text mit Tastendruck' \
         'Comment=Speech to text at the press of a key'
 
+    # A window class of its own (Qt reports "python3" otherwise), so the
+    # Hyprland rules can keep the overlay from taking focus.
+    substituteInPlace whisperflow/app.py \
+      --replace-fail 'qapp.setApplicationName("Whisper Flow")' \
+        'qapp.setApplicationName("Whisper Flow"); qapp.setDesktopFileName("whisper-flow")'
+
+    # Ctrl+V does not paste in terminals; Shift+Insert does there and in
+    # ordinary apps. Kitty pastes the primary selection on it, so set both.
+    substituteInPlace whisperflow/inject/linux_wayland.py \
+      --replace-fail 'proc = subprocess.Popen(["wl-copy"], stdin=subprocess.PIPE)' \
+        'subprocess.run(["wl-copy", "--primary"], input=text.encode("utf-8"), timeout=5); proc = subprocess.Popen(["wl-copy"], stdin=subprocess.PIPE)' \
+      --replace-fail '["wtype", "-M", "ctrl", "-k", "v", "-m", "ctrl"]' \
+        '["wtype", "-M", "shift", "-k", "Insert", "-m", "shift"]'
+
     # The interface is German only. An update that changes its text fails here.
     ${python3Packages.python.interpreter} ${./whisperflow-english.py} whisperflow
   '';

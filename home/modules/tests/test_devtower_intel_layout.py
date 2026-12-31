@@ -282,6 +282,18 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
             # Dots are escaped, so a look-alike id does not match.
             self.assertIsNone(re.fullmatch(rule.match["class"], f"aiXstoryteller.{app}craft"))
 
+    def test_whisperflow_overlay_never_takes_focus(self):
+        by_name = {r.name: r for r in self.g.rules.values()}
+        for name in ("workspace-popup-whisperflow", "float-whisperflow-overlay"):
+            match = by_name[name].match
+            self.assertTrue(re.fullmatch(match["class"], "whisper-flow"))
+            self.assertTrue(re.fullmatch(match.title, "Whisper Flow"))
+            self.assertIsNone(re.fullmatch(match.title, "Whisper Flow - Settings"))
+        self.assertEqual(by_name["workspace-popup-whisperflow"].workspace, "unset")
+        overlay = by_name["float-whisperflow-overlay"]
+        self.assertTrue(overlay.float and overlay.pin)
+        self.assertTrue(overlay.no_focus and overlay.no_initial_focus)
+
     def test_every_app_in_the_map_has_a_key(self):
         enter = self.g.binds["global"]["SUPER + A"]
         self.assertEqual((enter.path, enter.args), ("dsp.submap", "launch"))
@@ -325,7 +337,8 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
         for key in direct.values():
             self.assertIn(key, self.g.binds["global"], key)
         no_key = {"mail-aerc-keybinds", "mail-calendar", "viewer-imv",
-                  "testing-playwright", "popup-file-picker", "popup-ripdrag"}
+                  "testing-playwright", "popup-file-picker", "popup-ripdrag",
+                  "popup-whisperflow"}
         names = {a.name for a in self.lua.eval('require("00-vars")').workspaceAssignments.values()}
         self.assertEqual(names, set(opens) | set(direct) | no_key)
         # SUPER + A itself was free: nothing else claims it.

@@ -87,7 +87,7 @@ hl.window_rule({
 
 -- ── File picker and drag popups ───────────────────────────────────────
 --
--- Both open on the current workspace (their "unset" workspace rules live in
+-- All open on the current workspace (their "unset" workspace rules live in
 -- vars.workspaceAssignments, registered after the catch-all below). Here
 -- they are only made to float.
 --
@@ -113,6 +113,19 @@ hl.window_rule({
 
     float = true,
     pin   = true,
+})
+
+-- WhisperFlow's "Speak now" overlay (F13 dictation). It must never take
+-- focus: the text is pasted into whichever window has it.
+hl.window_rule({
+    name  = "float-whisperflow-overlay",
+    match = { class = "^(whisper-flow)$", title = "^(Whisper Flow)$" },
+
+    float            = true,
+    pin              = true,
+    no_focus         = true,
+    no_initial_focus = true,
+    move             = { "(monitor_w-window_w)*0.5", "monitor_h-window_h-60" },
 })
 
 -- ── Workspace Assignments ─────────────────────────────────────────────
