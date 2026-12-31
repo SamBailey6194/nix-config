@@ -33,7 +33,12 @@ python3Packages.buildPythonApplication {
   postPatch = ''
     substituteInPlace whisperflow/autostart.py \
       --replace-fail 'run_sh = Path(__file__).resolve().parent.parent / "run.sh"' \
-        'run_sh = Path("/run/current-system/sw/bin/whisperflow")'
+        'run_sh = Path("/run/current-system/sw/bin/whisperflow")' \
+      --replace-fail 'Comment=Sprache-zu-Text mit Tastendruck' \
+        'Comment=Speech to text at the press of a key'
+
+    # The interface is German only. An update that changes its text fails here.
+    ${python3Packages.python.interpreter} ${./whisperflow-english.py} whisperflow
   '';
 
   nativeCheckInputs = [ python3Packages.pytestCheckHook ];

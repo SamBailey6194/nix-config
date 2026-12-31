@@ -45,6 +45,7 @@ in
       run mkdir -p "$(dirname "$whisperflowConfig")"
       run install -m 0644 ${pkgs.writeText "whisper-flow-config.json" (builtins.toJSON {
         trigger_keys = [ "key:ev:183" ];
+        language = "en"; # else guessed per recording, wrongly on short or faint ones
       })} "$whisperflowConfig"
     fi
   '';

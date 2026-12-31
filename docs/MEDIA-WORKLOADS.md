@@ -94,6 +94,11 @@ again after a group change. Existing autostart files pointing to Ubuntu's
 `/home/sam-dev/whisper-flow-linux/run.sh` must be recreated through the app
 on NixOS (the desktop user is `sam-desktop`).
 
+Upstream's interface is German only, so `pkgs/whisperflow-english.py` translates
+it at build time. If an upstream update changes that text the build fails and
+lists the strings to fix. The dictation language is separate: **Language** in
+its settings (devtower-intel is seeded with English).
+
 For local evaluation/builds, prepare a small snapshot including untracked source:
 
 ```sh

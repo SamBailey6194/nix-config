@@ -66,4 +66,21 @@
       }
     ];
   };
+
+  # Default microphone: the GoXLR's Chat Mic. The USB capture card (MS2109)
+  # gets 2109 from WirePlumber against 2100 for every GoXLR source, so it won.
+  # As above, a source chosen by hand still wins over this.
+  services.pipewire.wireplumber.extraConfig."52-devtower-intel-goxlr-mic" = {
+    "monitor.alsa.rules" = [
+      {
+        matches = [
+          { "node.name" = "alsa_input.usb-TC-Helicon_GoXLRMini-00.HiFi__Headset__source"; }
+        ];
+        actions.update-props = {
+          "priority.session" = 2500;
+          "priority.driver" = 2500;
+        };
+      }
+    ];
+  };
 }

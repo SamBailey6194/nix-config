@@ -60,6 +60,8 @@
 - **DDEV HTTPS trust** (`docs/DDEV-HTTPS.md`): `just ddev-ca` writes each machine's public mkcert CA to `certs/mkcert/<host>.pem`. The CA signs every DDEV project, so this is done once per machine. `modules/software/ddev-ca.nix` adds it to the system bundle, the Gecko policies add it with `Certificates.Install` (so fresh MCP profiles trust it), and `home/modules/ddev-ca.nix` adds it to `~/.pki/nssdb` for Brave and Playwright's Chromium
 
 ### Changed
+- **WhisperFlow in English**: its German-only interface is translated at build time (`pkgs/whisperflow-english.py`), and devtower-intel seeds English as the dictation language
+- **Default microphone on devtower-intel**: the GoXLR's Chat Mic, ahead of the USB capture card that WirePlumber preferred
 - **DBeaver on workspace 44**: it has its own window rule instead of taking the first free overflow workspace, and `SUPER + A`, `CTRL + D` launches it. The spares are now 45-50
 - **Gecko proxy policies**: `.ddev.site` added to `Proxy.Passthrough` in Firefox Developer Edition, LibreWolf and Zen, matching Brave's `ProxyBypassList`. Squid previously answered DDEV sites with "Access Denied". The proxy and its lock are unchanged; the policy hashes change, so the squid-digest watcher reports the rebuild
 - **devtower-intel data volume at F:**: `davinciDriveLetter = "f"`, the letter Windows VeraCrypt mounts the WD at, so Affinity's Wine prefix maps `f:` to `/mnt/data`. The Windows checklist and Resolve notes record the Personal and Business libraries, the SSD-first Media Storage and the `F:\` mapped mount, with the Windows half still to do
