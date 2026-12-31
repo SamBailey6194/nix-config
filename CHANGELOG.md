@@ -60,6 +60,7 @@
 - **DDEV HTTPS trust** (`docs/DDEV-HTTPS.md`): `just ddev-ca` writes each machine's public mkcert CA to `certs/mkcert/<host>.pem`. The CA signs every DDEV project, so this is done once per machine. `modules/software/ddev-ca.nix` adds it to the system bundle, the Gecko policies add it with `Certificates.Install` (so fresh MCP profiles trust it), and `home/modules/ddev-ca.nix` adds it to `~/.pki/nssdb` for Brave and Playwright's Chromium
 
 ### Changed
+- **DBeaver on workspace 44**: it has its own window rule instead of taking the first free overflow workspace, and `SUPER + A`, `CTRL + D` launches it. The spares are now 45-50
 - **Gecko proxy policies**: `.ddev.site` added to `Proxy.Passthrough` in Firefox Developer Edition, LibreWolf and Zen, matching Brave's `ProxyBypassList`. Squid previously answered DDEV sites with "Access Denied". The proxy and its lock are unchanged; the policy hashes change, so the squid-digest watcher reports the rebuild
 - **devtower-intel data volume at F:**: `davinciDriveLetter = "f"`, the letter Windows VeraCrypt mounts the WD at, so Affinity's Wine prefix maps `f:` to `/mnt/data`. The Windows checklist and Resolve notes record the Personal and Business libraries, the SSD-first Media Storage and the `F:\` mapped mount, with the Windows half still to do
 - **Flake inputs updated** (29/12/2026): nixpkgs (nixos-unstable) 16/12 -> 28/12 (uv 0.14.0, antigravity-cli 1.6.2, electron 45.8.2), home-manager, Hyprland, nix-darwin, zen-browser, affinity-nix, claude-code-nix and codex-cli-nix
@@ -70,6 +71,7 @@
 - **Affinity apps** (Designer, Photo, Publisher): the `affinity-nix` flake input and overlay, the packages on every creative and full stage, devtower-intel's Wine drive-letter link (`davinciDriveLetter`), the `SUPER + D/P/B` keybinds and the DavinciProj `g a` key in Yazi. Unused, and the 28/12 affinity-nix revision no longer built (its winetricks cache fetches a `NetFx64.exe` Microsoft has taken down)
 
 ### Fixed
+- **Malware scanner false alarms**: low-confidence matches are logged as `Suspicious` and counted apart from threats. Ransom words in documentation and obfuscation strings in large built JavaScript bundles are now suspicious only, so source code unpacked in `/tmp` during a boot scan raises fewer alerts (`docs/SECURITY-HARDENING.md`)
 - **Shared MCP launcher**: every key in `/run/agenix/claude-secrets` is now removed unless the server needs it; `TYPESAFE_API_KEY` (and any unlisted key) previously reached every shared server
 
 ---

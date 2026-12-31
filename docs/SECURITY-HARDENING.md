@@ -475,6 +475,17 @@ ordinary libc-linked binaries stay below the 0.5 "malicious" line. The YARA ELF
 rule needs reverse-shell indicators (meterpreter/reverse_tcp, `/dev/tcp/`, or
 an interactive shell together with dup2 and connect).
 
+Matches below that line are logged as `Suspicious`, not `Threat detected`, and
+counted separately. They raise no alert and the scan still counts as clean. Two
+rules stay at that level where the file type explains the match:
+- ransom words in documentation (`.md`, `.markdown`, `.rst`, `.adoc`; not
+  `.txt` or `.html`, the usual ransom note formats). The YARA rule
+  `Ransomware_Note` still flags an actual ransom demand in any of them;
+- obfuscation strings in built JavaScript of 50 KiB or more, named `bundle*.js`,
+  `*.bundle.js`, `*.chunk.js` or `*.min.js`.
+
+`/tmp` itself is not excluded.
+
 ### How to use
 
 ```bash

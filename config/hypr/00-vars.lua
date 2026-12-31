@@ -60,7 +60,8 @@ M.mailWorkspace = 4
 --   41     Replit desktop app (devtower, devtower-intel)
 --   42     scrcpy phone mirror (phone-mirror, pkgs/phone-mirror.nix)
 --   43     OrcaSlicer (3D printing; modules/software/creative.nix)
---   44-50  spare (keyed, never used by overflow)
+--   44     DBeaver (SQL viewer; modules/software/development.nix)
+--   45-50  spare (keyed, never used by overflow)
 --   51+    unassigned windows, the first free one  (70-windowrules.lua)
 --
 -- Keys (60-keybinds.lua): SUPER + 1-9,0 -> 1-10, + SHIFT -> 11-20,
@@ -208,6 +209,10 @@ M.workspaceAssignments = {
     -- "orca-slicer" (hyprctl clients, 29/11/2026; also its StartupWMClass);
     -- its setup wizard shares the class, so it opens here too.
     assign("creative-orca-slicer", { class = "^(orca-slicer|OrcaSlicer)$" }, 43),
+
+    -- 44: DBeaver, the SQL viewer. Class "DBeaver" (hyprctl clients,
+    -- 31/12/2026).
+    assign("dev-dbeaver", { class = "^(DBeaver|dbeaver)$" }, 44),
 
     -- Popups that belong to whatever you are doing: the Yazi file picker
     -- (xdg-desktop-portal-termfilechooser's kitty) and ripdrag's drag window.

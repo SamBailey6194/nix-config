@@ -126,7 +126,8 @@ simply never matches its rule.
 | `41`      | Replit desktop app (devtower, devtower-intel)            | `00-vars.lua` workspaceAssignments                      |
 | `42`      | scrcpy phone mirror (`phone-mirror`)                     | `00-vars.lua` workspaceAssignments                      |
 | `43`      | OrcaSlicer (3D printing)                                 | `00-vars.lua` workspaceAssignments                      |
-| `44-50`   | Spare (keyed; overflow never uses them)                  | —                                                       |
+| `44`      | DBeaver (SQL viewer)                                     | `00-vars.lua` workspaceAssignments                      |
+| `45-50`   | Spare (keyed; overflow never uses them)                  | —                                                       |
 | `51+`     | Unassigned windows, each on the first free workspace     | Catch-all + overflow handler (`70-windowrules.lua`)     |
 
 The "Assigned by" column is the **mechanism**, not the trigger — the two are

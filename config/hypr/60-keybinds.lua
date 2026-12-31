@@ -205,6 +205,7 @@ hl.bind(mod .. " + slash", hl.dsp.exec_cmd("kitty -e less ~/.config/hypr/KEYBIND
 --   o  Reaper (24)  SHIFT: SoundCraft  CTRL: Audacity
 --   3  Blender (25)  t  TextureCraft (27)  x  CADCraft (28)  f  FigCraft (29)
 --   SHIFT + x  OpenSCAD (28)   CTRL + x  OrcaSlicer (43)
+--   CTRL + d  DBeaver (44)
 local launchers = {
     { "s", "libreoffice" },
     { "w", "libreoffice --writer" },        { "SHIFT + w", "wordcraft" },
@@ -218,6 +219,7 @@ local launchers = {
     { "v", "vlc" },                         { "SHIFT + v", "mpv --player-operation-mode=pseudo-gui" },
     { "g", "gimp" },                        { "SHIFT + g", "photocraft" },
     { "d", "libreoffice --draw" },          { "SHIFT + d", "vectorcraft" },
+    { "CTRL + d", "dbeaver" },
     { "l", "lightcraft" },
     { "r", "davinci-resolve-studio" },      { "SHIFT + r", "filmcraft" },
     { "CTRL + r", "replit" },

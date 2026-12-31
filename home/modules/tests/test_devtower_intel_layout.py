@@ -170,6 +170,7 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
             "replit": "41", ".scrcpy-wrapped": "42", "scrcpy": "42",
             "openscad": "28", "org.openscad.openscad": "28",
             "orca-slicer": "43", "OrcaSlicer": "43",
+            "DBeaver": "44",
             "termfilechooser": "unset",
             # No rules of their own any more: parked, then overflow (51+).
             "affinity-designer": "special:unassigned silent",
@@ -223,12 +224,13 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
                   if ws.isdigit() and (5 <= int(ws) <= 10 or 17 <= int(ws) <= 30)}
         self.assertEqual(paired, {n for n, ws in expected.items()
                                   if not 11 <= int(ws) <= 16})
-        # 41 is Replit alone, 42 scrcpy alone, 43 OrcaSlicer alone; nothing on
-        # 44-50: they are spares.
+        # 41 is Replit alone, 42 scrcpy alone, 43 OrcaSlicer alone, 44 DBeaver
+        # alone; nothing on 45-50: they are spares.
         self.assertEqual([n for n, ws in by_name.items() if ws == "41"], ["workspace-dev-replit"])
         self.assertEqual([n for n, ws in by_name.items() if ws == "42"], ["workspace-dev-scrcpy"])
         self.assertEqual([n for n, ws in by_name.items() if ws == "43"], ["workspace-creative-orca-slicer"])
-        self.assertFalse([n for n, ws in by_name.items() if ws.isdigit() and 44 <= int(ws) <= 50])
+        self.assertEqual([n for n, ws in by_name.items() if ws == "44"], ["workspace-dev-dbeaver"])
+        self.assertFalse([n for n, ws in by_name.items() if ws.isdigit() and 45 <= int(ws) <= 50])
         self.assertNotIn("workspace-craft-art", by_name, "ArtCraft has no Linux build")
         # Affinity (removed), Thunar and Claws Mail have no rules; the removed
         # nix-config terminal rule stays removed.
@@ -305,6 +307,7 @@ class DevtowerIntelLayoutTests(unittest.TestCase):
             "craft-cad": "cadcraft", "craft-fig": "figcraft",
             "dev-replit": "replit", "dev-scrcpy": "phone-mirror",
             "creative-openscad": "openscad", "creative-orca-slicer": "orca-slicer",
+            "dev-dbeaver": "dbeaver",
         }
         # Extra keys for an app already in opens: a recording session opens
         # the same scrcpy window; a screenshot opens none.

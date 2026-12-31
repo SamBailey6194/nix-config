@@ -64,7 +64,7 @@ you there; `SHIFT` opens its Craft pair instead. One launch per press, and
 | `k`         | Slack (11)               |                          |
 | `v`         | VLC (16)                 | mpv (16)                 |
 | `g`         | GIMP (17)                | PhotoCraft (17)          |
-| `d`         | LibreOffice Draw (18)    | VectorCraft (18)         |
+| `d`         | LibreOffice Draw (18)    | VectorCraft (18); `CTRL + d`: DBeaver (44) |
 | `l`         | LightCraft (19)          |                          |
 | `r`         | DaVinci Resolve (20)     | FilmCraft (21); `CTRL + r`: Replit (41) |
 | `e`         | EffectCraft (22)         |                          |
@@ -177,7 +177,8 @@ L = left 4K, C = centre 1440p, R = right portrait.
 | `41`      | `SUPER + CTRL + SHIFT + 1` | C | Replit                     |
 | `42`      | `SUPER + CTRL + SHIFT + 2` | C | scrcpy phone mirror        |
 | `43`      | `SUPER + CTRL + SHIFT + 3` | C | OrcaSlicer                 |
-| `44-50`   | `SUPER + CTRL + SHIFT + 4-9, 0` | C | Spare (overflow skips them) |
+| `44`      | `SUPER + CTRL + SHIFT + 4` | C | DBeaver                    |
+| `45-50`   | `SUPER + CTRL + SHIFT + 5-9, 0` | C | Spare (overflow skips them) |
 | `51+`     | none                 | C   | Unassigned windows, one per workspace  |
 
 Files opened from Yazi go to that app's workspace (a video to 16,
