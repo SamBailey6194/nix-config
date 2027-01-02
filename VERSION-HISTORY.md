@@ -1,7 +1,7 @@
 # Version History
 
-**Last Updated**: 31/12/2026
-**Version**: 3.0.0
+**Last Updated**: 02/01/2027
+**Version**: 3.0.1
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London

@@ -421,8 +421,9 @@ def record(args):
     # Me and Them timestamps line up without any alignment step.
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostdin"]
     for src in tracks.values():
-        cmd += ["-thread_queue_size", "1024", "-f", "pulse", "-sample_rate", "16000",
-                "-channels", "1", "-i", src]
+        # No -thread_queue_size: ffmpeg 9 rejects it on inputs, which already
+        # run in their own threads
+        cmd += ["-f", "pulse", "-sample_rate", "16000", "-channels", "1", "-i", src]
     for i, key in enumerate(tracks):
         cmd += ["-map", f"{i}:a", "-c:a", "flac", str(mdir / f"{key}.flac")]
 

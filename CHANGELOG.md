@@ -1,7 +1,7 @@
 # Changelog
 
-**Last Updated**: 31/12/2026
-**Version**: 3.0.0
+**Last Updated**: 02/01/2027
+**Version**: 3.0.1
 **Maintained By**: Development Team
 **Language**: British English (en_GB)
 **Timezone**: Europe/London
@@ -11,6 +11,7 @@
 ## Table of Contents
 
 - [Unreleased](#unreleased)
+- [3.0.1 - 02/01/2027](#301---02012027)
 - [3.0.0 - 31/12/2026](#300---31122026)
 - [2.0.0 - 31/12/2026](#200---31122026)
 - [1.5.0 - 16/09/2026](#150---16092026)
@@ -48,6 +49,13 @@
 ---
 
 ## [Unreleased]
+
+---
+
+## [3.0.1] - 02/01/2027
+
+### Fixed
+- **Meeting and D&D recording** (`just meeting`, `just dnd`): recordings stopped at once with ffmpeg 9, which no longer accepts `-thread_queue_size` on inputs. `meeting-notes` no longer passes it
 
 ---
 
